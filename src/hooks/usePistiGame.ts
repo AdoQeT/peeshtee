@@ -34,6 +34,7 @@ import { chooseAICard, getBotContextualReaction } from '../core/ai/bot';
 import { getLanguage, getRandomBotNames } from '../utils/i18n';
 import { sound } from '../core/audio/soundEngine';
 import { particleEngine } from '../core/particles/particleEngine';
+import { motion } from '../motion/config';
 import { multiplayerManager, LobbyPlayerSlot } from '../features/multiplayer/peerManager';
 import { friendNetwork } from '../features/friends/friendNetwork';
 import type { TableDomRefs, SlotReadinessInfo } from '../components/TableSurface';
@@ -301,8 +302,10 @@ export function usePistiGame({
       setIsDealingAnimation(true);
       setIsActionLocked(true);
 
-      const speedMode = settingsRef.current.dealSpeed || 'normal';
-      const speedFactor = speedMode === 'fast' ? 0.65 : speedMode === 'cinematic' ? 1.4 : 1.0;
+      // The MotionProvider has already loaded the player's tempo; the schedulers read the
+      // same engine values, so a long cinematic landing is never cut off by a safety timer.
+      const dealDuration = motion.duration('deal');
+      const revealDuration = motion.duration('center_reveal');
 
       // Prepare deterministic pot offsets for initial 4 table cards
       const preparedTableCards: Card[] = tableToDeal.map((rawCard, idx) => ({
@@ -348,9 +351,9 @@ export function usePistiGame({
       }
 
       const steps: DealStep[] = [];
-      let currentDelay = Math.round(70 * speedFactor);
-      const cardStepInterval = Math.round((totalPlayers === 4 ? 60 : 70) * speedFactor);
-      const playerPauseInterval = Math.round(220 * speedFactor);
+      let currentDelay = Math.round(90 * motion.timeScale());
+      const cardStepInterval = motion.stagger('deal');
+      const playerPauseInterval = motion.pause();
 
       // 1. Initial 4 table cards (first 3 face-down, 4th face-up flip)
       preparedTableCards.forEach((cardWithOffset, cIdx) => {
@@ -441,8 +444,8 @@ export function usePistiGame({
               endFaceUp: isFourthCard,
               startScale: 1,
               targetScale: 1,
-              duration: Math.round(360 * speedFactor),
-              arcHeight: 50,
+              duration: dealDuration,
+              arcHeight: motion.arc('deal', 82, 180),
               size: 'md',
               zIndex: 50 + sIdx,
               onComplete: () => {
@@ -483,7 +486,7 @@ export function usePistiGame({
             }
 
             const flyId = `fly-hand-deal-${step.card.id}-${Date.now()}`;
-            const arc = isHuman ? 75 : 45;
+            const arc = motion.arc('deal', isHuman ? 96 : 76);
 
             const flyItem: FlyingCardData = {
               id: flyId,
@@ -498,7 +501,7 @@ export function usePistiGame({
               endFaceUp: isHuman,
               startScale: 1,
               targetScale: 1,
-              duration: Math.round(380 * speedFactor),
+              duration: dealDuration,
               arcHeight: arc,
               size: fallback.size,
               zIndex: 60 + sIdx,
@@ -531,7 +534,7 @@ export function usePistiGame({
       // Master safety timer so deals can never get stuck
       const masterFinishTimer = window.setTimeout(() => {
         finishAllDealing();
-      }, currentDelay + Math.round(500 * speedFactor));
+      }, currentDelay + Math.max(dealDuration, revealDuration) + 160);
       dealTimersRef.current.push(masterFinishTimer);
     },
     [clearScheduledTimers, getHandCardFallbackTarget, settingsRef, setHiddenCardIds, setFlyingCards]
@@ -926,8 +929,8 @@ export function usePistiGame({
                   targetRotation: 0,
                   startFaceUp: false,
                   endFaceUp: true,
-                  duration: 640,
-                  arcHeight: 112,
+                  duration: motion.duration('center_reveal'),
+                  arcHeight: motion.arc('center_reveal', 104, 180),
                   motionType: 'center_reveal',
                   size: 'md',
                   zIndex: 85 + sIdx,
@@ -1001,8 +1004,8 @@ export function usePistiGame({
                           targetRotation: targetRot,
                           startFaceUp: true,
                           endFaceUp: startingTurn === 0,
-                          duration: 540,
-                          arcHeight: 75,
+                          duration: motion.duration('deal'),
+                          arcHeight: motion.arc('deal', 78, 160),
                           motionType: 'deal',
                           size: 'md',
                           zIndex: 95,
@@ -1047,8 +1050,10 @@ export function usePistiGame({
                   targetRotation: pStep.card.tableRotation ?? 0,
                   startFaceUp: false,
                   endFaceUp: pStep.faceUp,
-                  duration: isOpenReveal ? 620 : 400,
-                  arcHeight: isOpenReveal ? 105 : 58,
+                  duration: isOpenReveal ? motion.duration('center_reveal') : motion.duration('deal'),
+                  arcHeight: isOpenReveal
+                    ? motion.arc('center_reveal', 96, 160)
+                    : motion.arc('deal', 70, 160),
                   motionType: isOpenReveal ? 'center_reveal' : 'deal',
                   size: 'md',
                   zIndex: 75 + sIdx,
@@ -1502,8 +1507,12 @@ export function usePistiGame({
         endFaceUp: true,
         startScale,
         targetScale: 1,
-        duration: isSlamStrike ? 680 : (isHuman ? 490 : 460),
-        arcHeight: isSlamStrike ? 160 : 96,
+        duration: isSlamStrike
+          ? motion.duration('pisti_slam')
+          : motion.duration('play'),
+        arcHeight: isSlamStrike
+          ? motion.arc('pisti_slam', 150, 160)
+          : motion.arc('play', 104, 160),
         motionType: isSlamStrike ? 'pisti_slam' : 'play',
         size: 'md',
         zIndex: isSlamStrike ? 95 : 85,

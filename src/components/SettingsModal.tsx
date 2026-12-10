@@ -646,7 +646,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           onUpdateSettings({ dealSpeed: speed.id as GameSettings['dealSpeed'] });
                         }}
                         className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                          (settings.dealSpeed || 'normal') === speed.id
+                          (settings.dealSpeed || 'cinematic') === speed.id
                             ? 'bg-amber-400 text-slate-950 shadow-sm'
                             : 'text-slate-400 hover:text-white'
                         }`}
@@ -745,6 +745,34 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       </button>
                     ))}
                   </div>
+                </div>
+                <div className="border-t border-white/10 pt-3.5 flex items-center justify-between">
+                  <div>
+                    <span className="font-bold text-xs sm:text-sm flex items-center gap-1.5 text-white">
+                      <Sparkles className="w-4 h-4 text-violet-400" />
+                      {lang === 'en' ? 'Reduce Motion' : 'Hareketi Azalt'}
+                    </span>
+                    <span className="text-[11px] text-slate-400 block mt-0.5">
+                      {lang === 'en'
+                        ? 'Skip long flights and shakes; cards snap into place'
+                        : 'Uzun uçuşları ve sarsıntıları atla; kartlar yerine oturur'}
+                    </span>
+                  </div>
+                  <button
+                    onClick={() => {
+                      sound.playClick();
+                      onUpdateSettings({ reduceMotion: !settings.reduceMotion });
+                    }}
+                    className={`w-12 h-6 rounded-full transition-colors relative shrink-0 cursor-pointer ${
+                      settings.reduceMotion ? 'bg-violet-500' : 'bg-slate-700'
+                    }`}
+                  >
+                    <div
+                      className={`w-5 h-5 rounded-full bg-white transition-transform ${
+                        settings.reduceMotion ? 'translate-x-6' : 'translate-x-1'
+                      }`}
+                    />
+                  </button>
                 </div>
               </div>
             </div>

@@ -3,6 +3,7 @@ import { Card, Player } from '../types/game';
 import { FlyingCardData } from '../components/CardAnimationLayer';
 import type { TableDomRefs, RecentCaptureFeedback } from '../components/TableSurface';
 import { sound } from '../core/audio/soundEngine';
+import { motion } from '../motion/config';
 
 export const cardDomElements = new Map<string, HTMLElement>();
 
@@ -180,8 +181,9 @@ export function useCardFlightState(
           endFaceUp,
           startScale: 1,
           targetScale,
-          duration: isPistiSweep ? 540 : 440 + idx * 22,
-          arcHeight: 78,
+          duration:
+            (isPistiSweep ? motion.duration('jack') : motion.duration('sweep')) + idx * 14,
+          arcHeight: motion.arc(isPistiSweep ? 'jack' : 'sweep', isPistiSweep ? 118 : 78, 200),
           motionType: 'sweep' as const,
           size: 'md',
           zIndex: 75 + idx,

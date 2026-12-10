@@ -22,6 +22,7 @@ import type { TableDomRefs } from './TableSurface';
 import { RotateCcw, ArrowRight, Trophy } from 'lucide-react';
 import { getLanguage, onLanguageChange, translations, Language } from '../utils/i18n';
 import { sound } from '../core/audio/soundEngine';
+import { motion } from '../motion/config';
 
 interface RectBox {
   left: number;
@@ -65,31 +66,43 @@ const FlyingCountCard: React.FC<FlyingCountCardProps> = ({
     const dx = flight.targetRect.left - flight.startRect.left;
     const dy = flight.targetRect.top - flight.startRect.top;
     const targetRot = flight.targetRotation || 0;
+    const reduced = motion.prefersReducedMotion();
+
+    // A real dealer lifts the card well above the felt, flips it in the air and
+    // lets it settle — no bounce, no wobble, just a soft deceleration.
+    const lift = Math.min(104, Math.max(56, Math.hypot(dx, dy) * 0.16));
+    const duration = reduced ? 1 : durationMs;
 
     const outerAnim = outerEl.animate(
       [
         { transform: 'translate3d(0px, 0px, 0px) scale(1) rotate(0deg)' },
         {
-          transform: `translate3d(${dx * 0.52}px, ${dy * 0.52 - 18}px, 0px) scale(1.08) rotate(${targetRot * 0.5}deg)`,
-          offset: 0.45
+          transform: `translate3d(${dx * 0.5}px, ${dy * 0.5 - lift}px, 0px) scale(1.14) rotate(${targetRot * 0.5}deg)`,
+          offset: 0.42
+        },
+        {
+          transform: `translate3d(${dx * 0.88}px, ${dy * 0.88 - lift * 0.16}px, 0px) scale(1.04) rotate(${targetRot * 0.86}deg)`,
+          offset: 0.82
         },
         { transform: `translate3d(${dx}px, ${dy}px, 0px) scale(1) rotate(${targetRot}deg)` }
       ],
       {
-        duration: durationMs,
-        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+        duration,
+        easing: 'cubic-bezier(0.22, 0.68, 0.14, 1)',
         fill: 'forwards'
       }
     );
 
+    // Flip mid-air: the face is revealed while the card glides toward the slot.
     const innerAnim = innerEl.animate(
       [
         { transform: 'rotateY(0deg)' },
+        { transform: 'rotateY(180deg)', offset: 0.58 },
         { transform: 'rotateY(180deg)' }
       ],
       {
-        duration: durationMs,
-        easing: 'cubic-bezier(0.25, 0.9, 0.35, 1)',
+        duration,
+        easing: 'cubic-bezier(0.45, 0, 0.25, 1)',
         fill: 'forwards'
       }
     );
@@ -188,21 +201,29 @@ const GatheringPileCard: React.FC<{
 
     const dx = item.targetRect.left - item.startRect.left;
     const dy = item.targetRect.top - item.startRect.top;
+    const reduced = motion.prefersReducedMotion();
+    const lift = Math.min(96, Math.max(48, Math.hypot(dx, dy) * 0.14));
+    const duration = reduced ? 1 : durationMs;
 
     const outerAnim = outerEl.animate(
       [
         { transform: 'translate3d(0px, 0px, 0px) scale(1)', opacity: 1 },
         {
-          transform: `translate3d(${dx * 0.5}px, ${dy * 0.5 - 22}px, 0px) scale(1.08)`,
+          transform: `translate3d(${dx * 0.48}px, ${dy * 0.48 - lift}px, 0px) scale(1.1)`,
           opacity: 1,
-          offset: 0.5
+          offset: 0.46
         },
-        { transform: `translate3d(${dx}px, ${dy}px, 0px) scale(0.96)`, opacity: 0.92 }
+        {
+          transform: `translate3d(${dx * 0.9}px, ${dy * 0.9 - lift * 0.14}px, 0px) scale(1.02)`,
+          opacity: 1,
+          offset: 0.84
+        },
+        { transform: `translate3d(${dx}px, ${dy}px, 0px) scale(0.97)`, opacity: 0.94 }
       ],
       {
-        duration: durationMs,
-        delay: item.delayMs,
-        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+        duration,
+        delay: reduced ? 0 : item.delayMs,
+        easing: 'cubic-bezier(0.22, 0.68, 0.14, 1)',
         fill: 'forwards'
       }
     );
@@ -211,12 +232,13 @@ const GatheringPileCard: React.FC<{
       ? innerEl.animate(
           [
             { transform: 'rotateY(180deg)' },
+            { transform: 'rotateY(0deg)', offset: 0.6 },
             { transform: 'rotateY(0deg)' }
           ],
           {
-            duration: durationMs,
-            delay: item.delayMs,
-            easing: 'cubic-bezier(0.25, 0.9, 0.35, 1)',
+            duration,
+            delay: reduced ? 0 : item.delayMs,
+            easing: 'cubic-bezier(0.45, 0, 0.25, 1)',
             fill: 'forwards'
           }
         )
@@ -325,7 +347,7 @@ export const CardCountingOverlay: React.FC<Props> = ({
   tableRefs,
   theme = 'traditional',
   cardBack = 'classic_blue',
-  dealSpeed = 'normal',
+  dealSpeed = 'cinematic',
   targetScore,
   isMultiplayer = false,
   isReadyForNextRound = false,
@@ -377,15 +399,12 @@ export const CardCountingOverlay: React.FC<Props> = ({
   const userPistiPoints = countState.userPistiPoints ?? 0;
   const oppPistiPoints = countState.oppPistiPoints ?? 0;
 
-  const prefersReducedMotion =
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const prefersReducedMotion = motion.prefersReducedMotion();
 
   const baseStepDelay = Math.round(
-    (dealSpeed === 'fast' ? 120 : dealSpeed === 'cinematic' ? 280 : 210) / 1.2
+    dealSpeed === 'fast' ? 160 : dealSpeed === 'cinematic' ? 360 : 260
   );
-  const stepDelay = prefersReducedMotion ? 40 : isFast ? 70 : baseStepDelay;
+  const stepDelay = prefersReducedMotion ? 16 : isFast ? 80 : baseStepDelay;
 
   const measureFlightRects = useCallback(
     (isUser: boolean, isPoint: boolean, currentPointCount: number): { startRect: RectBox; targetRect: RectBox } => {
@@ -581,7 +600,7 @@ export const CardCountingOverlay: React.FC<Props> = ({
       const gatherTimer = window.setTimeout(() => {
         setGatherFlights([]);
         setPhase('counting');
-      }, 1150);
+      }, Math.max(1, Math.round(1400 * motion.timeScale())));
       return () => window.clearTimeout(gatherTimer);
     }
 
@@ -768,7 +787,7 @@ export const CardCountingOverlay: React.FC<Props> = ({
           item={item}
           cardBack={cardBack}
           theme={theme}
-          durationMs={950}
+          durationMs={Math.max(1, Math.round(1150 * motion.timeScale()))}
         />
       ))}
 
@@ -779,7 +798,7 @@ export const CardCountingOverlay: React.FC<Props> = ({
           flight={userFlight}
           cardBack={cardBack}
           theme={theme}
-          durationMs={Math.max(70, stepDelay - 12)}
+          durationMs={Math.max(140, stepDelay - 8)}
           pointBadgeClass="bg-amber-400 text-slate-950"
         />
       )}
@@ -789,7 +808,7 @@ export const CardCountingOverlay: React.FC<Props> = ({
           flight={oppFlight}
           cardBack={cardBack}
           theme={theme}
-          durationMs={Math.max(70, stepDelay - 12)}
+          durationMs={Math.max(140, stepDelay - 8)}
           pointBadgeClass="bg-rose-500 text-white"
         />
       )}

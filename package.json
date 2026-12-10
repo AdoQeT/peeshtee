@@ -1,7 +1,7 @@
 {
   "name": "project-pisti",
   "private": true,
-  "version": "1.36.0",
+  "version": "1.37.0",
   "type": "module",
   "engines": {
     "node": ">=24.12.0"
@@ -17,9 +17,11 @@
     "changelog": "node scripts/sendDiscordChangelog.mjs"
   },
   "dependencies": {
+    "@gsap/react": "^2.1.2",
     "canvas-confetti": "^1.9.4",
     "clsx": "^2.1.1",
     "firebase": "^13.1.0",
+    "gsap": "^3.15.1",
     "lucide-react": "^1.16.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",

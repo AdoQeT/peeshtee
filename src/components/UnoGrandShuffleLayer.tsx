@@ -1,6 +1,7 @@
 import React, { useLayoutEffect, useRef } from 'react';
 import { UnoCardBack } from './UnoCardView';
 import { sound } from '../core/audio/soundEngine';
+import { motion } from '../motion/config';
 
 interface UnoGrandShuffleLayerProps {
   getTargetPos: () => { x: number; y: number };
@@ -35,15 +36,17 @@ export const UnoGrandShuffleLayer: React.FC<UnoGrandShuffleLayerProps> = React.m
     const easeInOut = 'cubic-bezier(0.45, 0, 0.25, 1)';
 
     sound.playRiffleShuffle();
-    const fanTimer = window.setTimeout(() => sound.playCardFan(), 1100);
-    const slapTimer = window.setTimeout(() => sound.playTripleCut(), 1820);
+    const scale = motion.timeScale();
+    const reduced = motion.prefersReducedMotion();
+    const fanTimer = reduced ? 0 : window.setTimeout(() => sound.playCardFan(), 1100 * scale);
+    const slapTimer = reduced ? 0 : window.setTimeout(() => sound.playTripleCut(), 1820 * scale);
 
     const animations: Animation[] = [];
 
     cardRefs.current.forEach((el, idx) => {
       if (!el) return;
 
-      const duration = 2350;
+      const duration = Math.max(1, Math.round(2350 * scale));
       const isLeft = idx < totalCards / 2;
       const halfIdx = isLeft ? idx : idx - totalCards / 2;
       const splitX = isLeft ? centerX - 145 : centerX + 145;
@@ -111,7 +114,7 @@ export const UnoGrandShuffleLayer: React.FC<UnoGrandShuffleLayerProps> = React.m
     let cancelled = false;
     const timer = window.setTimeout(() => {
       if (!cancelled) onCompleteRef.current();
-    }, 2400);
+    }, Math.max(1, Math.round(2400 * scale)));
 
     return () => {
       cancelled = true;

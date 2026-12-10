@@ -11,6 +11,9 @@ import { createDeck, shuffleDeck, assignOpaqueDeckIds, createMaskedCard } from '
 import { sound } from './core/audio/soundEngine';
 import { particleEngine } from './core/particles/particleEngine';
 import { cardPhysics } from './core/physics/cardPhysicsEngine';
+import { MotionProvider } from './motion/useMotion';
+import { motion } from './motion/config';
+import gsap from 'gsap';
 import { multiplayerManager } from './features/multiplayer/peerManager';
 import { MainMenu } from './components/MainMenu';
 import type { ActiveEmote } from './components/TableSurface';
@@ -33,6 +36,13 @@ import { GuildModal } from './components/GuildModal';
 const UnoGameView = lazy(() =>
   import('./components/UnoGameView').then(m => ({ default: m.UnoGameView }))
 );
+const MotionLab = lazy(() =>
+  import('./dev/MotionLab').then(m => ({ default: m.MotionLab }))
+);
+const MOTION_LAB_OPEN =
+  import.meta.env.DEV &&
+  typeof window !== 'undefined' &&
+  new URLSearchParams(window.location.search).get('motionlab') === '1';
 import {
   getUserProfile,
   UserProfile,
@@ -67,8 +77,9 @@ const INITIAL_SETTINGS: GameSettings = {
   aiDifficulty: 'medium',
   playerCount: 2,
   fiveRuleEnabled: false,
-  dealSpeed: 'normal',
-  graphicsQuality: 'auto'
+  dealSpeed: 'cinematic',
+  graphicsQuality: 'auto',
+  reduceMotion: false
 };
 
 const SHUFFLE_STYLES: ShuffleStyle[] = [
@@ -95,6 +106,7 @@ function loadSavedSettings(): GameSettings {
 export default function App() {
   const [settings, setSettings] = useState<GameSettings>(loadSavedSettings);
   const [screen, setScreen] = useState<'menu' | 'game' | 'uno'>('menu');
+  const shellRef = useRef<HTMLDivElement | null>(null);
   // User Profile & Sabit PP System
   const [userProfile, setUserProfile] = useState<UserProfile>(getUserProfile);
 
@@ -104,6 +116,21 @@ export default function App() {
       localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
     } catch {}
   }, [settings]);
+
+  // Premium screen transition: a short opacity lift on menu ↔ table ↔ RENQ.
+  useEffect(() => {
+    const el = shellRef.current;
+    if (!el) return;
+    const duration = motion.prefersReducedMotion() ? 0.01 : 0.36;
+    const tween = gsap.fromTo(
+      el,
+      { opacity: 0.3 },
+      { opacity: 1, duration, ease: 'power2.out', clearProps: 'opacity' }
+    );
+    return () => {
+      tween.kill();
+    };
+  }, [screen]);
 
   // Modals & Overlays
   const [isSetupOpen, setIsSetupOpen] = useState(false);
@@ -592,7 +619,19 @@ export default function App() {
   }, [isMultiplayerGame, isSpectator, roundScores?.isGameOver, setIsSurrenderModalOpen, handleExitToMenu]);
 
   return (
+    <MotionProvider
+      tempo={
+        settings.dealSpeed === 'fast'
+          ? 'brisk'
+          : settings.dealSpeed === 'normal'
+            ? 'balanced'
+            : 'cinematic'
+      }
+      quality={settings.graphicsQuality ?? 'auto'}
+      reducedMotion={settings.reduceMotion}
+    >
     <div
+      ref={shellRef}
       className={`relative min-h-screen w-full flex flex-col justify-between overflow-hidden bg-slate-950 font-sans transition-transform duration-100 ${
         isShaking ? 'animate-shake' : ''
       }`}
@@ -1148,6 +1187,12 @@ export default function App() {
           }}
         />
       )}
+      {MOTION_LAB_OPEN && (
+        <Suspense fallback={null}>
+          <MotionLab />
+        </Suspense>
+      )}
     </div>
+    </MotionProvider>
   );
 }

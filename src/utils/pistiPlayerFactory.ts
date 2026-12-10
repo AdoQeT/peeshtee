@@ -1,4 +1,5 @@
 import { Card, Player, ShuffleStyle } from '../types/game';
+import { motion } from '../motion/config';
 import { getLanguage, getRandomBotNames } from './i18n';
 import { getUserProfile, getAvatarPreset } from '../features/profile/profileManager';
 import { LobbyPlayerSlot } from '../features/multiplayer/peerManager';
@@ -12,7 +13,7 @@ export const SHUFFLE_STYLES: ShuffleStyle[] = [
 ];
 
 export const getShuffleDuration = (_style: ShuffleStyle): number => {
-  return 2500;
+  return Math.max(1, Math.round(2500 * motion.timeScale()));
 };
 
 export function orientHandsForPerspective(

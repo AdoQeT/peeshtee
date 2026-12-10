@@ -3,6 +3,7 @@ import { Card, ShuffleStyle, TableTheme } from '../types/game';
 import { CARD_DIMENSIONS, CardBackSurface, CardFrontSurface } from './CardView';
 import { FlyingCard3D } from './animation/FlyingCard3D';
 import { sound } from '../core/audio/soundEngine';
+import { motion } from '../motion/config';
 
 export interface FlyingCardData {
   id: string;
@@ -91,20 +92,24 @@ const DynamicDeckShuffle: React.FC<{
     const isMobile = window.innerWidth < 640;
     const easeOut = 'cubic-bezier(0.22, 1, 0.36, 1)';
     const easeInOut = 'cubic-bezier(0.45, 0, 0.25, 1)';
-    const duration = 2500;
+    const reduced = motion.prefersReducedMotion();
+    const scale = motion.timeScale();
+    const duration = Math.max(1, Math.round(2500 * scale));
 
     const animations: Animation[] = [];
     const audioTimers: number[] = [];
 
     // Multi-stage synchronized audio accents (waterfall bridge cascade & square-up slap)
-    audioTimers.push(
-      window.setTimeout(() => {
-        sound.playCardFan();
-      }, 1150),
-      window.setTimeout(() => {
-        sound.playTripleCut();
-      }, 1920)
-    );
+    if (!reduced) {
+      audioTimers.push(
+        window.setTimeout(() => {
+          sound.playCardFan();
+        }, 1150 * scale),
+        window.setTimeout(() => {
+          sound.playTripleCut();
+        }, 1920 * scale)
+      );
+    }
 
     cardRefs.current.forEach((el, idx) => {
       if (!el) return;

@@ -1,24 +1,24 @@
 import React, { useLayoutEffect, useRef } from 'react';
+import gsap from 'gsap';
 import { cardPhysics, type CardFlightParams } from '../../core/physics/cardPhysicsEngine';
+import type { MotionFrame } from '../../motion/path';
 
 /** Everything the physics engine needs, plus timing. Shared by every card game. */
-export type FlightSpec = Pick<
-  CardFlightParams,
-  | 'startX'
-  | 'startY'
-  | 'targetX'
-  | 'targetY'
-  | 'startRotation'
-  | 'targetRotation'
-  | 'startFaceUp'
-  | 'endFaceUp'
-  | 'waypointX'
-  | 'waypointY'
-  | 'waypointRotation'
-  | 'waypointScale'
-  | 'waypointOffset'
-  | 'motionType'
-> & {
+export type FlightSpec = {
+  startX: number;
+  startY: number;
+  targetX: number;
+  targetY: number;
+  startRotation: number;
+  targetRotation: number;
+  startFaceUp: boolean;
+  endFaceUp: boolean;
+  waypointX?: number;
+  waypointY?: number;
+  waypointRotation?: number;
+  waypointScale?: number;
+  waypointOffset?: number;
+  motionType?: CardFlightParams['motionType'];
   startScale?: number;
   targetScale?: number;
   duration?: number;
@@ -47,9 +47,33 @@ const faceStyle = (rotateY: number): React.CSSProperties => ({
   transform: `rotateY(${rotateY}deg)`
 });
 
+const easeInOutCubic = (t: number) =>
+  t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+
+function frameTransform(f: MotionFrame) {
+  return (
+    `translate3d(${f.x.toFixed(2)}px, ${f.y.toFixed(2)}px, 0) translate(-50%, -50%) ` +
+    `rotate(${f.rot.toFixed(2)}deg) rotateX(${f.pitch.toFixed(2)}deg) ` +
+    `rotateZ(${f.roll.toFixed(2)}deg) scale(${f.scale.toFixed(3)})`
+  );
+}
+
+function shadowTransform(f: MotionFrame) {
+  return (
+    `translate3d(${f.shadowX.toFixed(2)}px, ${f.shadowY.toFixed(2)}px, 0) ` +
+    `translate(-50%, -50%) rotate(${f.rot.toFixed(2)}deg) scale(${f.shadowScale.toFixed(3)})`
+  );
+}
+
 /**
- * One card flying across the screen with a flip: the single implementation behind both the
- * Pişti and the UNO animation layers. Games only supply the two card faces and defaults.
+ * One card flying across the screen with a flip.
+ *
+ * The path is sampled by the pure motion engine, then played by a GSAP timeline
+ * so every flight shares one ticker with the rest of the choreography. Only
+ * `transform` and `opacity` are written — no layout, no filters.
  */
 export function FlyingCard3D({
   id,
@@ -81,28 +105,10 @@ export function FlyingCard3D({
       { ...flight, startScale, targetScale, arcHeight },
       duration
     );
-
-    const flightAnim = el.animate(plan.keyframes, {
-      duration: plan.durationMs,
-      easing: plan.easing,
-      fill: 'forwards'
-    });
-    const flipAnim =
-      innerRef.current && plan.flipKeyframes
-        ? innerRef.current.animate(plan.flipKeyframes, {
-            duration: plan.durationMs,
-            easing: plan.flipEasing,
-            fill: 'forwards'
-          })
-        : null;
-    const shadowAnim =
-      shadowRef.current && plan.shadowKeyframes
-        ? shadowRef.current.animate(plan.shadowKeyframes, {
-            duration: plan.durationMs,
-            easing: 'linear',
-            fill: 'forwards'
-          })
-        : null;
+    const frames = plan.frames;
+    const last = frames.length - 1;
+    const inner = innerRef.current;
+    const shadow = shadowRef.current;
 
     let finished = false;
     const complete = () => {
@@ -111,20 +117,51 @@ export function FlyingCard3D({
         onCompleteRef.current?.();
       }
     };
-    flightAnim.onfinish = complete;
-    // Backgrounded tabs can skip the finish event, so a timer guarantees the game moves on.
-    const fallbackTimer = window.setTimeout(complete, plan.durationMs + 35);
+
+    const apply = (t: number) => {
+      const idx = clamp(Math.round(t * last), 0, last);
+      const f = frames[idx];
+      if (!f) return;
+      el.style.transform = frameTransform(f);
+      if (shadow) {
+        shadow.style.transform = shadowTransform(f);
+        shadow.style.opacity = String(f.shadowOpacity);
+      }
+      if (inner && plan.flipWindow) {
+        const { begin, end, from, to } = plan.flipWindow;
+        const raw = clamp((t - begin) / Math.max(0.0001, end - begin), 0, 1);
+        inner.style.transform = `rotateY(${lerp(from, to, easeInOutCubic(raw)).toFixed(1)}deg)`;
+      }
+    };
+
+    apply(0);
+
+    const reduced = plan.durationMs <= 2;
+    const tl = gsap.timeline({
+      paused: false,
+      onComplete: complete
+    });
+    const progress = { p: 0 };
+    tl.to(progress, {
+      p: 1,
+      duration: Math.max(plan.durationMs, 1) / 1000,
+      ease: 'none',
+      onUpdate: () => apply(progress.p)
+    });
+
+    if (reduced) {
+      apply(1);
+      tl.progress(1);
+    }
+
+    // Backgrounded tabs can stall the ticker; guarantee the game moves on.
+    const fallbackTimer = window.setTimeout(complete, plan.durationMs + 90);
 
     return () => {
       finished = true;
       window.clearTimeout(fallbackTimer);
-      try {
-        flightAnim.cancel();
-        flipAnim?.cancel();
-        shadowAnim?.cancel();
-      } catch {
-        /* animation already gone */
-      }
+      tl.kill();
+      if (shadow) shadow.style.opacity = '0';
     };
     // The flight is fully described by these numbers; `flight` itself is a new object each render.
   }, [
@@ -153,7 +190,10 @@ export function FlyingCard3D({
 
   return (
     <>
-      {/* Shadow: a soft dark copy of the card that the flight plan moves independently. */}
+      {/*
+        Shadow: a pre-softened radial gradient. Scaling and fading a gradient is
+        free on the compositor, unlike the old blurred rectangle.
+      */}
       <div
         ref={shadowRef}
         aria-hidden="true"
@@ -163,10 +203,10 @@ export function FlyingCard3D({
           left: 0,
           zIndex,
           pointerEvents: 'none',
-          opacity: 0.5,
+          opacity: 0,
           transform: startTransform,
-          background: 'rgba(0, 0, 0, 0.85)',
-          filter: 'blur(7px)',
+          background:
+            'radial-gradient(ellipse at center, rgba(0,0,0,0.62) 0%, rgba(0,0,0,0.38) 42%, rgba(0,0,0,0.12) 68%, transparent 78%)',
           willChange: 'transform, opacity'
         }}
         className={sizeClass}
@@ -179,11 +219,11 @@ export function FlyingCard3D({
           left: 0,
           zIndex,
           pointerEvents: 'none',
-          perspective: '1000px',
+          perspective: '1200px',
           transformStyle: 'preserve-3d',
           transform: startTransform,
           willChange: 'transform',
-          boxShadow: '0 1px 3px rgba(0, 0, 0, 0.55)'
+          filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.45))'
         }}
         className={sizeClass}
       >

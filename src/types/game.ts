@@ -110,6 +110,8 @@ export interface GameSettings {
   playerCount: 2 | 4;
   fiveRuleEnabled: boolean;
   dealSpeed?: 'fast' | 'normal' | 'cinematic';
+  /** Forces reduced motion when true; otherwise the OS preference wins. */
+  reduceMotion?: boolean;
 }
 
 export type GameStatus =

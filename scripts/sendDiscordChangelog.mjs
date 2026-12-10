@@ -33,13 +33,14 @@ if (!WEBHOOK_URL) {
 }
 
 const defaultBullets = [
-  '-added WebRTC peer-to-peer voice chat with mute and deafen controls',
-  '-added Guild / Lonca system with creation, code join, daily quests, and guild leaderboard',
-  '-added production error telemetry and copyable crash report in ErrorBoundary',
-  '-verified 2-tab online room creation and join with automated headless Chrome E2E test'
+  '-renamed the game hub to Deckly',
+  '-hardened database rules and removed client-side passcodes',
+  '-rebuilt card animations with smoother deals, plays, and slam effects',
+  '-fixed phone layouts, added keyboard deck cut and Escape-to-close dialogs',
+  '-added optional TURN server support for voice chat'
 ].join('\n');
 
-const versionTitle = process.argv[2] || 'v1.33.0';
+const versionTitle = process.argv[2] || 'v1.36.0';
 const rawDescription = process.argv[3] || defaultBullets;
 
 const changelogDescription = rawDescription

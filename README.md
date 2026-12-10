@@ -1,4 +1,4 @@
-# Project P (Peeshtee: Overdrive)
+# DECKLY (arcade card games: Pişti & RENQ)
 
 A high-performance, deterministic card game platform and real-time multiplayer engine built with TypeScript, React 18, Web Animations API (WAAPI), procedural Web Audio API, and Firebase Realtime Database.
 
@@ -12,7 +12,7 @@ A high-performance, deterministic card game platform and real-time multiplayer e
 
 ## Architecture Overview
 
-Project P is structured as a modular client application separating core simulation logic, rendering pipelines, audio synthesis, and distributed networking.
+DECKLY is structured as a modular client application separating core simulation logic, rendering pipelines, audio synthesis, and distributed networking.
 
 ```mermaid
 graph TD

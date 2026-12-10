@@ -1,3 +1,4 @@
+import { useEscapeKey } from '../hooks/useEscapeKey';
 import React, { useState, useEffect } from 'react';
 import { Trophy, Flame, Sparkles, X, Swords, RefreshCw } from 'lucide-react';
 import { sound } from '../core/audio/soundEngine';
@@ -37,6 +38,8 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
     }
   }, [isOpen, category]);
 
+  useEscapeKey(isOpen, onClose);
+
   if (!isOpen) return null;
 
   const myRankEntry = entries.find(e => e.friendCode === currentUserProfile.friendCode);
@@ -59,7 +62,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
                 {lang === 'en' ? 'LEADERBOARD' : lang === 'de' ? 'BESTENLISTE' : lang === 'es' ? 'CLASIFICACIÓN' : 'LİDERLİK TABLOSU'}
               </h2>
               <p className="text-[11px] text-slate-400">
-                {lang === 'en' ? 'Global Hall of Fame & Top Peeshtee Champions' : 'En İyi Oyuncular ve Küresel Sıralama'}
+                {lang === 'en' ? 'Global Hall of Fame & Top Champions' : 'En İyi Oyuncular ve Küresel Sıralama'}
               </p>
             </div>
           </div>

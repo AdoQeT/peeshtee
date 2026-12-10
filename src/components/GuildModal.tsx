@@ -1,3 +1,4 @@
+import { useEscapeKey } from '../hooks/useEscapeKey';
 import React, { useEffect, useState } from 'react';
 import { X, Shield, Users, Trophy, Plus, LogIn, LogOut, Copy, Check, Flame } from 'lucide-react';
 import { UserProfile } from '../features/profile/profileManager';
@@ -61,6 +62,8 @@ export const GuildModal: React.FC<GuildModalProps> = ({ isOpen, userProfile, onC
       .finally(() => setLoading(false));
   }, [isOpen, tab]);
 
+  useEscapeKey(isOpen, onClose);
+
   if (!isOpen) return null;
 
   const handleCreate = async (e: React.FormEvent) => {
@@ -78,6 +81,8 @@ export const GuildModal: React.FC<GuildModalProps> = ({ isOpen, userProfile, onC
       setTab('my');
       setGuildName('');
       setGuildTag('');
+    } catch {
+      setFeedback('Lonca oluşturulamadı. Bağlantını kontrol edip tekrar dene.');
     } finally {
       setLoading(false);
     }
@@ -114,11 +119,13 @@ export const GuildModal: React.FC<GuildModalProps> = ({ isOpen, userProfile, onC
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg rounded-3xl bg-slate-950 border border-amber-400/35 shadow-[0_25px_70px_rgba(0,0,0,0.85)] overflow-hidden text-white"
+        className="w-full max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-3xl bg-slate-950 border border-amber-400/35 shadow-[0_25px_70px_rgba(0,0,0,0.85)] text-white"
         onClick={e => e.stopPropagation()}
       >
         {/* Header */}

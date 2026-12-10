@@ -169,7 +169,7 @@ export const UnoModalsLayer: React.FC<UnoModalsLayerProps> = ({
       {/* ROUND END & GAME OVER SUMMARY MODAL */}
       {gameState.isRoundOver && gameState.roundWinner && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-in fade-in">
-          <div className="p-6 sm:p-8 rounded-3xl bg-slate-900 border-2 border-amber-400/80 shadow-[0_0_50px_rgba(245,158,11,0.4)] text-center max-w-md w-full">
+          <div className="p-6 sm:p-8 rounded-3xl bg-slate-900 border-2 border-amber-400/80 shadow-[0_0_50px_rgba(245,158,11,0.4)] text-center max-w-md w-full max-h-[calc(100dvh-2rem)] overflow-y-auto">
             <div className="inline-flex p-3 rounded-2xl bg-amber-500/20 border border-amber-400/40 text-amber-300 mb-3">
               <Trophy className="w-8 h-8" />
             </div>

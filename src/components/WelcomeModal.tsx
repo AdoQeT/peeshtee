@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { BRAND_NAME } from '../config/brand';
 import {
   UserProfile,
   PRESET_AVATARS,
@@ -46,7 +47,7 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({
 
     saveUserProfile(updated);
     try {
-      localStorage.setItem('project_p_onboarding_completed', 'true');
+      localStorage.setItem('deckly_onboarding_completed', 'true');
     } catch {}
 
     onComplete(updated);
@@ -54,12 +55,12 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-300">
-      <div className="relative w-full max-w-md rounded-3xl bg-slate-900 border border-amber-400/50 shadow-[0_0_50px_rgba(245,158,11,0.25)] overflow-hidden">
+      <div className="relative w-full max-w-md max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-3xl bg-slate-900 border border-amber-400/50 shadow-[0_0_50px_rgba(245,158,11,0.25)]">
         {/* Banner */}
         <div className="px-6 py-5 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-slate-950 text-center relative">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-950/20 text-slate-950 font-black text-[11px] uppercase tracking-wider mb-2">
             <Sparkles className="w-3.5 h-3.5 fill-slate-950" />
-            <span>Project P • v1.11</span>
+            <span>{BRAND_NAME} • v{__APP_VERSION__}</span>
           </div>
           <h2 className="text-xl sm:text-2xl font-black font-cyber tracking-tight">
             HOŞ GELDİN! 🎉

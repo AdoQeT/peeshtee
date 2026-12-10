@@ -10,7 +10,7 @@ export interface ErrorReportEntry {
   userAgent: string;
 }
 
-const STORAGE_KEY = 'project_p_error_log';
+const STORAGE_KEY = 'deckly_error_log';
 const MAX_STORED_ERRORS = 20;
 let initialized = false;
 

@@ -1,3 +1,17 @@
+/**
+ * Card motion engine.
+ *
+ * Turns "this card goes from A to B" into sampled Web Animations keyframes, so every card game
+ * shares one motion language. Everything is transform/opacity only (compositor friendly).
+ *
+ * The feel rests on four ideas:
+ *  1. Cards slide low over the felt. The lift is small and only exists to drive scale and shadow.
+ *  2. Fast out, soft in: motion starts at full speed and decelerates (ease-out), except sweeps,
+ *     which wind up and whip away.
+ *  3. Landing has weight: a short press (the card squashes a little) and a damped wobble.
+ *  4. The shadow tells the height: it drifts away, softens and fades while the card is airborne.
+ */
+
 export interface CardFlightParams {
   startX: number;
   startY: number;
@@ -15,28 +29,137 @@ export interface CardFlightParams {
   waypointRotation?: number;
   waypointScale?: number;
   waypointOffset?: number;
-  /** Kart türü: 'deal' = dağıtım, 'play' = oynama, 'sweep' = toplama, 'jack' = vale süpürme, 'center_reveal' = ortaya açılan kart */
+  /** deal = dealing, play = a card played from a hand, sweep = collecting the pile,
+   *  jack = jack sweep, pisti_slam = Pişti strike, center_reveal = card revealed in the middle. */
   motionType?: 'deal' | 'play' | 'sweep' | 'jack' | 'pisti_slam' | 'center_reveal';
 }
 
 export interface GeneratedFlightPlan {
   keyframes: Keyframe[];
   flipKeyframes: Keyframe[] | null;
+  /** Drop shadow that follows the card; null when the quality level disables it. */
+  shadowKeyframes: Keyframe[] | null;
   durationMs: number;
+  /** Always 'linear': the keyframes are sampled with their easing already baked in. */
   easing: string;
+  flipEasing: string;
 }
 
-/**
- * Universal High-Refresh 3D Card Physics Engine (60Hz - 240Hz+ GPU Composited)
- *
- * Runs 100% on the browser's hardware-accelerated compositor thread (off-main-thread).
- * Features:
- *  1. Highly Visible 3D Parabolic Arc (80-110px aerial apex)
- *  2. True 3D Aerodynamic Pitch & Banking (32° nose-up wrist-whip)
- *  3. Decoupled Airborne Drop Shadow (expands & softens when high, snaps tight on landing)
- *  4. Tactile Casino Baize Landing Snap & Micro-Settle (Micro-overshoot dampening)
- *  5. Motion-type aware easing: play cards spring in, swept cards accelerate out
- */
+type MotionType = NonNullable<CardFlightParams['motionType']>;
+
+interface Sample {
+  x: number;
+  y: number;
+  rot: number;
+  scale: number;
+  pitch: number;
+  roll: number;
+  /** Height above the table in px; drives the shadow. */
+  height: number;
+  /** 0..1 height relative to this motion's peak. */
+  heightNorm: number;
+}
+
+interface Profile {
+  /** Multiplier on the caller's duration hint. */
+  durationFactor: number;
+  distanceMs: number;
+  minMs: number;
+  maxMs: number;
+  /** Share of the timeline spent travelling; the rest is the landing settle. */
+  travelEnd: number;
+  /** Share of the timeline spent on the wind-up (card lifts before it leaves). */
+  anticipation: number;
+  ease: (t: number) => number;
+  peakHeight: (dist: number, hint: number) => number;
+  /** Extra scale at the highest point (perspective: closer to the viewer = bigger). */
+  liftScale: number;
+  pitchMax: number;
+  bank: number;
+  /** How much the card squashes when it lands, and how far it wobbles (degrees). */
+  press: number;
+  wobble: number;
+  curve: number;
+}
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
+const easeOutQuart = (t: number) => 1 - Math.pow(1 - t, 4);
+const easeInQuart = (t: number) => t * t * t * t;
+const easeInOutCubic = (t: number) =>
+  t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+const PROFILES: Record<Exclude<MotionType, 'pisti_slam' | 'center_reveal'>, Profile> = {
+  // Dealing: a quick flick across the felt.
+  deal: {
+    durationFactor: 0.6,
+    distanceMs: 0.05,
+    minMs: 190,
+    maxMs: 420,
+    travelEnd: 0.84,
+    anticipation: 0,
+    ease: easeOutQuart,
+    peakHeight: (d, h) => clamp(d * 0.08, 8, Math.min(h, 34)),
+    liftScale: 0.08,
+    pitchMax: 16,
+    bank: 5,
+    press: 0.03,
+    wobble: 2.2,
+    curve: 0.05
+  },
+  // Playing from the hand: a short pick-up, then a confident throw.
+  play: {
+    durationFactor: 0.58,
+    distanceMs: 0.06,
+    minMs: 240,
+    maxMs: 460,
+    travelEnd: 0.82,
+    anticipation: 0.12,
+    ease: easeOutQuart,
+    peakHeight: (d, h) => clamp(d * 0.12, 14, Math.min(h, 56)),
+    liftScale: 0.14,
+    pitchMax: 22,
+    bank: 6,
+    press: 0.05,
+    wobble: 3.2,
+    curve: 0.06
+  },
+  // Collecting a pile: wind up slowly, then whip it away. No landing, it leaves the table.
+  sweep: {
+    durationFactor: 0.78,
+    distanceMs: 0.06,
+    minMs: 260,
+    maxMs: 520,
+    travelEnd: 1,
+    anticipation: 0.1,
+    ease: easeInOutCubic,
+    peakHeight: (d, h) => clamp(d * 0.1, 12, Math.min(h, 44)),
+    liftScale: 0.1,
+    pitchMax: 18,
+    bank: 9,
+    press: 0,
+    wobble: 0,
+    curve: 0.16
+  },
+  jack: {
+    durationFactor: 0.88,
+    distanceMs: 0.07,
+    minMs: 340,
+    maxMs: 640,
+    travelEnd: 1,
+    anticipation: 0.14,
+    ease: easeInOutCubic,
+    peakHeight: (d, h) => clamp(d * 0.16, 20, Math.min(h, 64)),
+    liftScale: 0.2,
+    pitchMax: 26,
+    bank: 12,
+    press: 0,
+    wobble: 0,
+    curve: 0.2
+  }
+};
+
 class CardPhysicsEngine {
   private quality: 'auto' | 'low' | 'medium' | 'high' = 'auto';
 
@@ -44,283 +167,297 @@ class CardPhysicsEngine {
     this.quality = quality;
   }
 
-  private isLowQuality(): boolean {
-    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-      return true;
-    }
-    if (this.quality === 'low') return true;
-    if (this.quality === 'auto' && typeof navigator !== 'undefined' && (navigator.hardwareConcurrency || 4) <= 2) {
-      return true;
-    }
-    return false;
+  private prefersReducedMotion(): boolean {
+    return (
+      typeof window !== 'undefined' &&
+      !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    );
   }
 
-  /**
-   * Generates an ultra-smooth hardware keyframe sequence with bold, eye-catching 3D physics
-   */
+  private isLowQuality(): boolean {
+    if (this.prefersReducedMotion() || this.quality === 'low') return true;
+    return (
+      this.quality === 'auto' &&
+      typeof navigator !== 'undefined' &&
+      (navigator.hardwareConcurrency || 4) <= 2
+    );
+  }
+
   public generateFlightPlan(
     params: CardFlightParams,
     baseDurationMs: number = 480
   ): GeneratedFlightPlan {
-    const {
-      startX,
-      startY,
-      targetX,
-      targetY,
-      startRotation,
-      targetRotation,
-      startFaceUp,
-      endFaceUp,
-      startScale = 1,
-      targetScale = 1,
-      arcHeight = 92,
-      waypointX,
-      waypointY,
-      waypointRotation,
-      waypointScale,
-      waypointOffset = 0.38,
-      motionType = 'deal'
-    } = params;
+    const motion: MotionType = params.motionType ?? 'deal';
+    const low = this.isLowQuality();
+    const reduced = this.prefersReducedMotion();
 
-    const dx = targetX - startX;
-    const dy = targetY - startY;
-    const flightDist = Math.hypot(dx, dy);
+    const dist = Math.hypot(params.targetX - params.startX, params.targetY - params.startY);
+    const samplerFor = this.pickSampler(motion);
+    const { duration, sample } = samplerFor(params, baseDurationMs, dist, reduced);
 
-    // Motion-type aware duration calibration
-    let durationBias = 0;
-    if (motionType === 'play') durationBias = -30;       // oynanış biraz daha snappy
-    if (motionType === 'sweep') durationBias = -50;      // toplama hızlı ve kararlı
-    if (motionType === 'jack') durationBias = 20;        // vale süpürme biraz daha dramatik
-    if (motionType === 'pisti_slam') durationBias = 140; // Pişti vururken havada yükselme & taakkk iniş
-    if (motionType === 'center_reveal') durationBias = 190; // Ortaya açılan 4. kart veya Vale şov dönüşü
-
-    const maxAllowedDur = motionType === 'center_reveal' ? 720 : 580;
-    const adaptiveDuration = Math.round(
-      Math.min(maxAllowedDur, Math.max(380, baseDurationMs + flightDist * 0.12 + durationBias))
-    );
-
-    // Normal vector perpendicular to flight direction for natural wrist banking
-    const nx = flightDist > 1 ? -dy / flightDist : 0;
-    const ny = flightDist > 1 ? dx / flightDist : 0;
-
-    // Sweep & jack motions curve to the side more (cards fly to pile in arc)
-    const curveDriveFactor = (motionType === 'sweep' || motionType === 'jack') ? 0.18 : 0.10;
-    const curveMag = Math.min(55, Math.max(14, flightDist * curveDriveFactor));
-
-    // Arc height: play & jack get more loft for drama, deal & sweep stay lower for snappiness
-    const liftFactor = motionType === 'pisti_slam' ? 0.75 : motionType === 'jack' ? 0.35 : motionType === 'play' ? 0.30 : 0.24;
-    const liftY = motionType === 'pisti_slam' ? 160 : Math.min(arcHeight, Math.max(48, flightDist * liftFactor));
-
-    // Easing: pure smooth curves (zero off-thread filter rasterization)
-    const easing =
-      motionType === 'sweep' || motionType === 'jack'
-        ? 'cubic-bezier(0.32, 0.08, 0.24, 1.0)'   // accelerate → crisp arrive
-        : motionType === 'play'
-        ? 'cubic-bezier(0.22, 1.0, 0.36, 1.0)'    // silky fast-out smooth settle
-        : 'cubic-bezier(0.25, 1.0, 0.35, 1.0)';   // standard casino baize
-
-    const lowMode = this.isLowQuality();
-    const steps = lowMode ? 10 : 18;
+    const hasWaypoint = params.waypointX !== undefined && params.waypointY !== undefined;
+    const count = low ? 24 : hasWaypoint ? 96 : 56;
     const keyframes: Keyframe[] = [];
-
-    if (waypointX !== undefined && waypointY !== undefined) {
-      // 3-Point Waypoint Trajectory (e.g. swept from table to showcase point then collected pile)
-      const wpRot = waypointRotation ?? startRotation + (targetRotation - startRotation) * 0.4;
-      const wpScale = waypointScale ?? Math.max(startScale, targetScale) * 1.18;
-
-      for (let i = 0; i <= steps; i++) {
-        const t = i / steps;
-        let curX: number, curY: number, curRot: number, curScale: number;
-
-        if (t <= waypointOffset) {
-          const subT = t / waypointOffset;
-          const subSine = Math.sin(subT * Math.PI);
-          curX = startX + (waypointX - startX) * subT + nx * curveMag * subSine * 0.6;
-          curY = startY + (waypointY - startY) * subT - liftY * subSine * 0.8;
-          curRot = startRotation + (wpRot - startRotation) * subT;
-          curScale = startScale + (wpScale - startScale) * subT + subSine * 0.16;
-        } else {
-          const subT = (t - waypointOffset) / (1 - waypointOffset);
-          const subSine = Math.sin(subT * Math.PI);
-          curX = waypointX + (targetX - waypointX) * subT + nx * curveMag * subSine * 0.9;
-          curY = waypointY + (targetY - waypointY) * subT - liftY * subSine * 1.05;
-          curRot = wpRot + (targetRotation - wpRot) * subT;
-          curScale = wpScale + (targetScale - wpScale) * subT + subSine * 0.18;
-        }
-
-        const arcSine = Math.sin(t * Math.PI);
-        const maxPitch = motionType === 'jack' ? 32 : motionType === 'sweep' ? 22 : 26;
-        const pitchX = Math.round(arcSine * maxPitch);
-        const pitchZ = Math.round(arcSine * Math.sign(nx) * 5);
-
-        keyframes.push({
-          offset: t,
-          transform: `translate3d(${curX.toFixed(1)}px, ${curY.toFixed(1)}px, 0) translate(-50%, -50%) rotate(${curRot.toFixed(1)}deg) rotateX(${pitchX}deg) rotateZ(${pitchZ}deg) scale(${curScale.toFixed(3)})`
-        });
-      }
-    } else if (motionType === 'pisti_slam') {
-      // Pişti / Double Pişti Taakkk Vuruş Fiziği (100% GPU compositor-only transform)
-      const slamSteps = lowMode ? 12 : 20;
-      for (let i = 0; i <= slamSteps; i++) {
-        const t = i / slamSteps;
-        let curX: number, curY: number, curRot: number, curScale: number;
-        let pitchX: number, pitchZ: number;
-
-        if (t <= 0.65) {
-          const subT = t / 0.65;
-          const easeOut = Math.sin(subT * Math.PI * 0.5);
-          curX = startX + (dx * 0.40) * easeOut + nx * (curveMag * 0.6) * easeOut;
-          curY = startY + (dy * 0.40) * easeOut - liftY * easeOut;
-          curRot = startRotation + (targetRotation - startRotation) * (0.3 * easeOut);
-          curScale = startScale + 0.34 * easeOut;
-          pitchX = Math.round(36 * easeOut);
-          pitchZ = Math.round(6 * easeOut);
-        } else if (t <= 0.78) {
-          const subT = (t - 0.65) / 0.13;
-          curX = startX + dx * 0.40 + (dx * 0.08) * subT;
-          curY = startY + dy * 0.40 - liftY + (liftY * 0.03) * subT;
-          curRot = startRotation + (targetRotation - startRotation) * (0.3 + 0.08 * subT);
-          curScale = startScale + 0.34;
-          pitchX = 36;
-          pitchZ = 6;
-        } else {
-          const subT = (t - 0.78) / 0.22;
-          const slam = subT * subT * subT;
-          const apexX = startX + dx * 0.48;
-          const apexY = startY + dy * 0.48 - liftY * 0.97;
-          curX = apexX + (targetX - apexX) * slam;
-          curY = apexY + (targetY - apexY) * slam;
-          curRot = startRotation + (targetRotation - startRotation) * (0.38 + 0.62 * slam);
-          curScale = (startScale + 0.34) - 0.34 * slam;
-          pitchX = Math.round(36 * (1 - slam));
-          pitchZ = Math.round(6 * (1 - slam));
-
-          if (t >= 0.96) {
-            curScale = 1.04;
-          }
-        }
-
-        keyframes.push({
-          offset: t,
-          transform: `translate3d(${curX.toFixed(1)}px, ${curY.toFixed(1)}px, 0) translate(-50%, -50%) rotate(${curRot.toFixed(1)}deg) rotateX(${pitchX}deg) rotateZ(${pitchZ}deg) scale(${curScale.toFixed(3)})`
-        });
-      }
-    } else if (motionType === 'center_reveal') {
-      // Sinematik Ortaya Kart Açılışı (100% GPU compositor-only transform)
-      const revealSteps = lowMode ? 12 : 20;
-      const revealLiftY = Math.max(98, arcHeight);
-      for (let i = 0; i <= revealSteps; i++) {
-        const t = i / revealSteps;
-        let curX: number, curY: number, curRot: number, curScale: number;
-        let pitchX: number, pitchZ: number;
-
-        if (t <= 0.52) {
-          const subT = t / 0.52;
-          const easeOut = Math.sin(subT * Math.PI * 0.5);
-          curX = startX + dx * 0.88 * easeOut;
-          curY = startY + dy * 0.88 * easeOut - revealLiftY * easeOut;
-          curRot = startRotation + (targetRotation - startRotation) * (0.6 * easeOut);
-          curScale = startScale + 0.40 * easeOut;
-          pitchX = Math.round(22 * Math.sin(subT * Math.PI));
-          pitchZ = Math.round(-5 * (1 - easeOut));
-        } else if (t <= 0.74) {
-          const subT = (t - 0.52) / 0.22;
-          curX = startX + dx * (0.88 + 0.10 * subT);
-          curY = startY + dy * (0.88 + 0.10 * subT) - revealLiftY * (1 - 0.08 * subT);
-          curRot = startRotation + (targetRotation - startRotation) * (0.6 + 0.25 * subT);
-          curScale = startScale + 0.40 - 0.04 * subT;
-          pitchX = Math.round(10 * (1 - subT));
-          pitchZ = 0;
-        } else {
-          const subT = (t - 0.74) / 0.26;
-          const slam = subT * subT * (3 - 2 * subT);
-          const apexX = startX + dx * 0.98;
-          const apexY = startY + dy * 0.98 - revealLiftY * 0.92;
-          curX = apexX + (targetX - apexX) * slam;
-          curY = apexY + (targetY - apexY) * slam;
-          curRot = startRotation + (targetRotation - startRotation) * (0.85 + 0.15 * slam);
-          curScale = (startScale + 0.36) - (startScale + 0.36 - targetScale) * slam;
-          pitchX = Math.round(-6 * Math.sin(subT * Math.PI));
-          pitchZ = 0;
-        }
-
-        keyframes.push({
-          offset: t,
-          transform: `translate3d(${curX.toFixed(1)}px, ${curY.toFixed(1)}px, 0) translate(-50%, -50%) rotate(${curRot.toFixed(1)}deg) rotateX(${pitchX}deg) rotateZ(${pitchZ}deg) scale(${curScale.toFixed(3)})`
-        });
-      }
-    } else {
-      // 2-Point Parabolic Arc with Crisp 3D Wrist Whip (100% GPU compositor-only transform)
-      const sideOffset = Math.abs(ny) < 0.2 ? curveMag * 0.4 : 0;
-      const apexX = startX + dx * 0.5 + nx * curveMag + ny * sideOffset;
-      const apexY = startY + dy * 0.5 - liftY;
-
-      for (let i = 0; i <= steps; i++) {
-        const t = i / steps;
-        const oneMinusT = 1 - t;
-
-        const curX =
-          oneMinusT * oneMinusT * startX + 2 * oneMinusT * t * apexX + t * t * targetX;
-        const curY =
-          oneMinusT * oneMinusT * startY + 2 * oneMinusT * t * apexY + t * t * targetY;
-
-        const baseRot = startRotation + (targetRotation - startRotation) * t;
-        const bankFactor = motionType === 'jack' ? 10 : motionType === 'sweep' ? 5 : 7;
-        const banking = Math.sin(t * Math.PI) * (nx * bankFactor);
-        const curRot = baseRot + banking;
-
-        const arcSine = Math.sin(t * Math.PI);
-        const scaleBump =
-          motionType === 'sweep' ? 0.10 :
-          motionType === 'jack' ? 0.28 :
-          motionType === 'play' ? 0.18 : 0.20;
-        const curScale = startScale + (targetScale - startScale) * t + arcSine * scaleBump;
-
-        const maxPitch = motionType === 'jack' ? 34 : motionType === 'play' ? 26 : 24;
-        const pitchX = Math.round(arcSine * maxPitch);
-        const pitchZ = Math.round(arcSine * Math.sign(nx || 1) * 4);
-
-        const settleT = Math.max(0, (t - 0.9) / 0.1);
-        const settle = settleT > 0 ? Math.sin(settleT * Math.PI) * 0.035 : 0;
-        const finalScale = curScale + (t > 0.9 ? settle : 0);
-
-        keyframes.push({
-          offset: t,
-          transform: `translate3d(${curX.toFixed(1)}px, ${curY.toFixed(1)}px, 0) translate(-50%, -50%) rotate(${curRot.toFixed(1)}deg) rotateX(${pitchX}deg) rotateZ(${pitchZ}deg) scale(${finalScale.toFixed(3)})`
-        });
-      }
-    }
-
-    // 3D Flip Keyframes if card turns face-up or face-down mid-flight
-    let flipKeyframes: Keyframe[] | null = null;
-    if (startFaceUp !== endFaceUp) {
-      const startRotY = startFaceUp ? 0 : 180;
-      const endRotY = endFaceUp ? 0 : 180;
-      if (motionType === 'center_reveal') {
-        flipKeyframes = [
-          { transform: `rotateY(${startRotY}deg)`, offset: 0 },
-          { transform: `rotateY(${startRotY}deg)`, offset: 0.14 },
-          { transform: `rotateY(${(startRotY + endRotY) / 2}deg)`, offset: 0.34 },
-          { transform: `rotateY(${endRotY}deg)`, offset: 0.52 },
-          { transform: `rotateY(${endRotY}deg)`, offset: 1 }
-        ];
-      } else {
-        // Flip happens closer to the apex (feels like the card reveals itself at peak height)
-        const flipOffset = motionType === 'deal' ? 0.52 : 0.5;
-        flipKeyframes = [
-          { transform: `rotateY(${startRotY}deg)`, offset: 0 },
-          { transform: `rotateY(${(startRotY + endRotY) / 2}deg)`, offset: flipOffset },
-          { transform: `rotateY(${endRotY}deg)`, offset: 1 }
-        ];
-      }
+    const shadow: Keyframe[] = [];
+    for (let i = 0; i <= count; i++) {
+      const t = i / count;
+      const s = sample(t);
+      keyframes.push({
+        offset: t,
+        transform:
+          `translate3d(${s.x.toFixed(1)}px, ${s.y.toFixed(1)}px, 0) translate(-50%, -50%) ` +
+          `rotate(${s.rot.toFixed(2)}deg) rotateX(${s.pitch.toFixed(1)}deg) ` +
+          `rotateZ(${s.roll.toFixed(2)}deg) scale(${s.scale.toFixed(3)})`
+      });
+      // The shadow slides away from the light and shrinks back as the card comes down.
+      const fade = t > 0.78 ? 1 - (t - 0.78) / 0.22 : 1;
+      shadow.push({
+        offset: t,
+        opacity: Number((clamp(0.5 - 0.22 * s.heightNorm, 0.18, 0.5) * fade).toFixed(3)),
+        transform:
+          `translate3d(${(s.x + s.height * 0.28).toFixed(1)}px, ${(s.y + 3 + s.height * 0.7).toFixed(1)}px, 0) ` +
+          `translate(-50%, -50%) rotate(${s.rot.toFixed(2)}deg) scale(${(s.scale * (1 + s.heightNorm * 0.05)).toFixed(3)})`
+      });
     }
 
     return {
       keyframes,
-      flipKeyframes,
-      durationMs: adaptiveDuration,
-      easing
+      flipKeyframes: this.flipFor(params, motion),
+      shadowKeyframes: low ? null : shadow,
+      durationMs: duration,
+      easing: 'linear',
+      flipEasing: 'linear'
     };
+  }
+
+  // ---------------------------------------------------------------------------------------------
+
+  private pickSampler(motion: MotionType) {
+    if (motion === 'pisti_slam') return this.slamSampler;
+    if (motion === 'center_reveal') return this.revealSampler;
+    const profile = PROFILES[motion];
+    return (p: CardFlightParams, base: number, dist: number, reduced: boolean) =>
+      this.travelSampler(profile, p, base, dist, reduced);
+  }
+
+  /** Shared path for deal / play / sweep / jack. */
+  private travelSampler(
+    pr: Profile,
+    p: CardFlightParams,
+    base: number,
+    dist: number,
+    reduced: boolean
+  ) {
+    const duration = Math.round(
+      clamp(base * pr.durationFactor + dist * pr.distanceMs, pr.minMs, pr.maxMs) *
+        (reduced ? 0.6 : 1)
+    );
+    const startScale = p.startScale ?? 1;
+    const targetScale = p.targetScale ?? 1;
+    const dx = p.targetX - p.startX;
+    const dy = p.targetY - p.startY;
+    const nx = dist > 1 ? -dy / dist : 0;
+    const ny = dist > 1 ? dx / dist : 0;
+    const ux = dist > 1 ? dx / dist : 0;
+    const peak = pr.peakHeight(dist, p.arcHeight ?? 60);
+    const curveMag = clamp(dist * pr.curve, 6, 46);
+    const side = nx === 0 && ny === 0 ? 1 : Math.sign(nx || ny || 1);
+    const hasWaypoint = p.waypointX !== undefined && p.waypointY !== undefined;
+    const u = clamp(p.waypointOffset ?? 0.4, 0.15, 0.85);
+
+    // Quadratic Bezier control point. With a waypoint it is solved so the curve passes through it.
+    let cx = p.startX + dx * 0.5 + nx * curveMag;
+    let cy = p.startY + dy * 0.5 + ny * curveMag;
+    if (hasWaypoint) {
+      const k = 2 * u * (1 - u);
+      cx = (p.waypointX! - (1 - u) * (1 - u) * p.startX - u * u * p.targetX) / k;
+      cy = (p.waypointY! - (1 - u) * (1 - u) * p.startY - u * u * p.targetY) / k;
+    }
+
+    const sample = (t: number): Sample => {
+      const a = pr.anticipation;
+      const travelStart = a;
+      const travelEnd = pr.travelEnd;
+
+      // Wind-up: the card lifts and leans back a touch before it leaves.
+      const wind = a > 0 && t < a ? easeOutCubic(t / a) : a > 0 ? 1 : 0;
+      const windX = -ux * 7 * wind;
+      const windY = -9 * wind;
+
+      let tp = clamp((t - travelStart) / (travelEnd - travelStart), 0, 1);
+      if (a > 0 && t < a) tp = 0;
+      const s = pr.ease(tp);
+      const inv = 1 - s;
+
+      let x = inv * inv * p.startX + 2 * inv * s * cx + s * s * p.targetX;
+      let y = inv * inv * p.startY + 2 * inv * s * cy + s * s * p.targetY;
+      // The wind-up offset melts away as the throw begins.
+      const windFade = Math.pow(1 - tp, 3);
+      x += windX * windFade;
+      y += windY * windFade;
+
+      const hNorm = Math.sin(Math.PI * Math.pow(tp, 0.8)) * (1 - 0.25 * tp);
+      const height = peak * hNorm + 9 * wind * windFade;
+
+      const rotProgress = easeOutCubic(tp);
+      let rot = p.startRotation + (p.targetRotation - p.startRotation) * rotProgress;
+      let scale =
+        lerp(startScale, targetScale, easeOutCubic(tp)) *
+        (1 + pr.liftScale * hNorm + 0.07 * wind * windFade);
+      if (hasWaypoint && p.waypointScale !== undefined) {
+        scale += Math.sin(Math.PI * tp) * (p.waypointScale - Math.max(startScale, targetScale)) * 0.5;
+      }
+
+      // Landing: a short press and a damped wobble.
+      if (travelEnd < 1 && t > travelEnd) {
+        const w = (t - travelEnd) / (1 - travelEnd);
+        scale *= 1 - pr.press * Math.sin(Math.PI * w) * Math.exp(-2 * w);
+        rot += side * pr.wobble * Math.exp(-4.5 * w) * Math.sin(2 * Math.PI * 1.7 * w);
+      }
+
+      const pitch = pr.pitchMax * Math.sin(Math.PI * Math.pow(tp, 0.6));
+      const roll = side * pr.bank * Math.sin(Math.PI * tp);
+      return { x, y, rot, scale, pitch, roll, height, heightNorm: hNorm };
+    };
+
+    return { duration, sample };
+  }
+
+  /** Pişti strike: the card is raised high, hangs for a beat, then is slammed down hard. */
+  private slamSampler = (
+    p: CardFlightParams,
+    base: number,
+    dist: number,
+    reduced: boolean
+  ) => {
+    const duration = Math.round(clamp(base * 0.95, 520, 760) * (reduced ? 0.6 : 1));
+    const startScale = p.startScale ?? 1;
+    const targetScale = p.targetScale ?? 1;
+    const dx = p.targetX - p.startX;
+    const dy = p.targetY - p.startY;
+    const lift = clamp(110 + dist * 0.08, 110, 150);
+    const apexX = p.startX + dx * 0.34;
+    const apexY = p.startY + dy * 0.34 - lift;
+    const side = Math.sign(dx || 1);
+
+    const sample = (t: number): Sample => {
+      let x: number, y: number, scale: number, pitch: number, rot: number, height: number;
+      if (t < 0.34) {
+        const e = easeOutCubic(t / 0.34);
+        x = lerp(p.startX, apexX, e);
+        y = lerp(p.startY, apexY, e);
+        scale = lerp(startScale, startScale + 0.4, e);
+        pitch = 34 * e;
+        rot = lerp(p.startRotation, lerp(p.startRotation, p.targetRotation, 0.3), e);
+        height = lift * e;
+      } else if (t < 0.5) {
+        const h = (t - 0.34) / 0.16;
+        // A slow float at the top: the beat before the strike.
+        x = apexX + dx * 0.04 * h;
+        y = apexY - 6 * Math.sin(Math.PI * h * 0.5);
+        scale = startScale + 0.4 + 0.04 * h;
+        pitch = 34 + 4 * h;
+        rot = lerp(p.startRotation, p.targetRotation, 0.3 + 0.08 * h);
+        height = lift + 6 * h;
+      } else if (t < 0.7) {
+        const e = easeInQuart((t - 0.5) / 0.2);
+        const fromX = apexX + dx * 0.04;
+        const fromY = apexY - 6;
+        x = lerp(fromX, p.targetX, e);
+        y = lerp(fromY, p.targetY, e);
+        scale = lerp(startScale + 0.44, targetScale, e);
+        pitch = lerp(38, 0, e);
+        rot = lerp(lerp(p.startRotation, p.targetRotation, 0.38), p.targetRotation, e);
+        height = (lift + 6) * (1 - e);
+      } else {
+        // Impact: a hard press then a visible wobble.
+        const w = (t - 0.7) / 0.3;
+        x = p.targetX;
+        y = p.targetY;
+        scale = targetScale * (1 - 0.09 * Math.sin(Math.PI * Math.min(1, w * 1.6)) * Math.exp(-1.8 * w));
+        pitch = 0;
+        rot = p.targetRotation + side * 5 * Math.exp(-4 * w) * Math.sin(2 * Math.PI * 1.5 * w);
+        height = 0;
+      }
+      return {
+        x,
+        y,
+        rot,
+        scale,
+        pitch,
+        roll: side * 5 * Math.sin(Math.PI * Math.min(1, t / 0.7)),
+        height,
+        heightNorm: clamp(height / lift, 0, 1)
+      };
+    };
+    return { duration, sample };
+  };
+
+  /** A card turned over in the middle of the table: it rises, turns in the air, then glides down. */
+  private revealSampler = (
+    p: CardFlightParams,
+    base: number,
+    _dist: number,
+    reduced: boolean
+  ) => {
+    const duration = Math.round(clamp(base * 0.9, 420, 700) * (reduced ? 0.6 : 1));
+    const startScale = p.startScale ?? 1;
+    const targetScale = p.targetScale ?? 1;
+    const dx = p.targetX - p.startX;
+    const dy = p.targetY - p.startY;
+    const peak = clamp(p.arcHeight ?? 100, 70, 110);
+    const side = Math.sign(dx || 1);
+    const travelEnd = 0.84;
+
+    const sample = (t: number): Sample => {
+      const tp = clamp(t / travelEnd, 0, 1);
+      // Fast rise, long soft descent.
+      const e = easeOutCubic(tp * 0.9) / easeOutCubic(0.9);
+      const x = p.startX + dx * e;
+      const y = p.startY + dy * e;
+      const hNorm = Math.sin(Math.PI * Math.pow(tp, 0.62));
+      const height = peak * hNorm;
+      let scale = lerp(startScale, targetScale, e) * (1 + 0.32 * hNorm);
+      let rot = lerp(p.startRotation, p.targetRotation, easeInOutCubic(tp));
+      if (t > travelEnd) {
+        const w = (t - travelEnd) / (1 - travelEnd);
+        scale *= 1 - 0.04 * Math.sin(Math.PI * w) * Math.exp(-2 * w);
+        rot += side * 2.5 * Math.exp(-4.5 * w) * Math.sin(2 * Math.PI * 1.7 * w);
+      }
+      return {
+        x,
+        y,
+        rot,
+        scale,
+        pitch: 16 * Math.sin(Math.PI * tp),
+        roll: -side * 4 * Math.sin(Math.PI * tp),
+        height,
+        heightNorm: hNorm
+      };
+    };
+    return { duration, sample };
+  };
+
+  /** The turn around the vertical axis, sampled so it can ease like the flight does. */
+  private flipFor(p: CardFlightParams, motion: MotionType): Keyframe[] | null {
+    if (p.startFaceUp === p.endFaceUp) return null;
+    const from = p.startFaceUp ? 0 : 180;
+    const to = p.endFaceUp ? 0 : 180;
+    // When the turn happens: reveals turn early in the air, deals turn at the top of the throw,
+    // the slam stays flat until it comes down.
+    const [begin, end] =
+      motion === 'center_reveal' ? [0.1, 0.55] : motion === 'pisti_slam' ? [0.05, 0.34] : [0.12, 0.62];
+    const frames: Keyframe[] = [];
+    const n = 20;
+    for (let i = 0; i <= n; i++) {
+      const t = i / n;
+      const k = clamp((t - begin) / (end - begin), 0, 1);
+      frames.push({
+        offset: t,
+        transform: `rotateY(${lerp(from, to, easeInOutCubic(k)).toFixed(1)}deg)`
+      });
+    }
+    return frames;
   }
 }
 

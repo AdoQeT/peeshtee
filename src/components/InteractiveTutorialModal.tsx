@@ -127,7 +127,7 @@ const TUTORIAL_STEPS: TutorialStepConfig[] = [
   }
 ];
 
-const TUTORIAL_STORAGE_KEY = 'project_p_tutorial_completed_v1';
+const TUTORIAL_STORAGE_KEY = 'deckly_tutorial_completed_v1';
 
 export const InteractiveTutorialModal: React.FC<InteractiveTutorialModalProps> = ({
   isOpen,
@@ -209,7 +209,7 @@ export const InteractiveTutorialModal: React.FC<InteractiveTutorialModalProps> =
 
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-fadeIn select-none">
-      <div className="relative w-full max-w-xl rounded-3xl bg-slate-950/95 border border-amber-400/30 p-5 sm:p-6 text-slate-100 shadow-[0_25px_70px_rgba(0,0,0,0.9)] overflow-hidden">
+      <div className="relative w-full max-w-xl rounded-3xl bg-slate-950/95 border border-amber-400/30 p-5 sm:p-6 text-slate-100 shadow-[0_25px_70px_rgba(0,0,0,0.9)] max-h-[calc(100dvh-1.5rem)] overflow-y-auto">
         {/* Close Button */}
         <button
           onClick={() => {

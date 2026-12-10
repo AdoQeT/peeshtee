@@ -40,10 +40,12 @@
       }
     },
     "presence": {
-      ".indexOn": ["lastSeen"],
+      ".indexOn": [
+        "lastSeen"
+      ],
       ".read": "auth != null",
       "$friendCode": {
-        ".write": "auth != null && (!data.exists() || data.child('ownerUid').val() === auth.uid || data.child('lastSeen').val() < (now - 60000)) && (!newData.exists() || newData.child('ownerUid').val() === auth.uid)",
+        ".write": "auth != null && (!root.child('profiles/' + $friendCode + '/ownerUid').exists() || root.child('profiles/' + $friendCode + '/ownerUid').val() === auth.uid) && (!data.exists() || data.child('ownerUid').val() === auth.uid || root.child('profiles/' + $friendCode + '/ownerUid').val() === auth.uid || data.child('lastSeen').val() < (now - 60000)) && (!newData.exists() || newData.child('ownerUid').val() === auth.uid)",
         ".validate": "newData.hasChildren(['id', 'friendCode', 'name', 'status', 'lastSeen', 'ownerUid']) && newData.child('ownerUid').val() === auth.uid && newData.child('friendCode').val() === $friendCode && newData.child('name').isString() && newData.child('name').val().length <= 40"
       }
     },
@@ -51,41 +53,56 @@
       ".read": "auth != null",
       "$friendCode": {
         ".write": "auth != null && (!data.exists() || data.child('ownerUid').val() === auth.uid) && (!newData.exists() || newData.child('ownerUid').val() === auth.uid)",
-        ".validate": "newData.hasChildren(['ownerUid']) && newData.child('ownerUid').val() === auth.uid && (!newData.child('name').exists() || (newData.child('name').isString() && newData.child('name').val().length <= 40)) && (!newData.child('customTitle').exists() || (newData.child('customTitle').isString() && newData.child('customTitle').val().length <= 60)) && (!newData.child('avatarThumb').exists() || (newData.child('avatarThumb').isString() && newData.child('avatarThumb').val().length <= 35000))"
-      }
+        ".validate": "newData.hasChildren(['ownerUid']) && newData.child('ownerUid').val() === auth.uid && (!newData.child('name').exists() || (newData.child('name').isString() && newData.child('name').val().length <= 40)) && (!newData.child('customTitle').exists() || (newData.child('customTitle').isString() && newData.child('customTitle').val().length <= 60)) && (!newData.child('avatarThumb').exists() || (newData.child('avatarThumb').isString() && newData.child('avatarThumb').val().length <= 35000)) && (!newData.child('isOwner').exists() || newData.child('isOwner').val() === false || root.child('admins/' + auth.uid).val() === true) && (!newData.child('xp').exists() || (newData.child('xp').isNumber() && newData.child('xp').val() >= 0 && newData.child('xp').val() <= 10000000)) && (!newData.child('elo').exists() || (newData.child('elo').isNumber() && newData.child('elo').val() >= 800 && newData.child('elo').val() <= 3000)) && (!newData.child('level').exists() || (newData.child('level').isNumber() && newData.child('level').val() >= 1 && newData.child('level').val() <= 500)) && (!newData.child('stats/wins').exists() || (newData.child('stats/wins').isNumber() && newData.child('stats/wins').val() >= 0 && newData.child('stats/wins').val() <= 100000)) && (!newData.child('stats/pistiCount').exists() || (newData.child('stats/pistiCount').isNumber() && newData.child('stats/pistiCount').val() >= 0 && newData.child('stats/pistiCount').val() <= 1000000)) && (!newData.child('stats/unoWins').exists() || (newData.child('stats/unoWins').isNumber() && newData.child('stats/unoWins').val() >= 0 && newData.child('stats/unoWins').val() <= 100000))"
+      },
+      ".indexOn": [
+        "xp",
+        "elo",
+        "stats/wins",
+        "stats/pistiCount"
+      ]
     },
     "invites": {
       "$friendCode": {
-        ".read": "auth != null && (root.child('profiles/' + $friendCode + '/ownerUid').val() === auth.uid || root.child('presence/' + $friendCode + '/ownerUid').val() === auth.uid)",
+        ".read": "auth != null && root.child('profiles/' + $friendCode + '/ownerUid').val() === auth.uid",
         "$id": {
-          ".write": "auth != null && ((!data.exists() && newData.child('senderUid').val() === auth.uid && (root.child('profiles/' + newData.child('fromFriendCode').val() + '/ownerUid').val() === auth.uid || root.child('presence/' + newData.child('fromFriendCode').val() + '/ownerUid').val() === auth.uid)) || (!newData.exists() && (root.child('profiles/' + $friendCode + '/ownerUid').val() === auth.uid || root.child('presence/' + $friendCode + '/ownerUid').val() === auth.uid)))",
+          ".write": "auth != null && ((!data.exists() && newData.child('senderUid').val() === auth.uid && (root.child('profiles/' + newData.child('fromFriendCode').val() + '/ownerUid').val() === auth.uid)) || (!newData.exists() && (root.child('profiles/' + $friendCode + '/ownerUid').val() === auth.uid)))",
           ".validate": "newData.hasChildren(['fromId', 'fromFriendCode', 'senderUid', 'roomCode', 'timestamp']) && newData.child('senderUid').val() === auth.uid && newData.child('fromId').isString() && newData.child('fromId').val().length <= 64 && newData.child('fromFriendCode').isString() && newData.child('fromFriendCode').val().length <= 16 && newData.child('roomCode').isString() && newData.child('roomCode').val().length <= 16"
         }
       }
     },
     "requests": {
       "$friendCode": {
-        ".read": "auth != null && (root.child('profiles/' + $friendCode + '/ownerUid').val() === auth.uid || root.child('presence/' + $friendCode + '/ownerUid').val() === auth.uid)",
+        ".read": "auth != null && root.child('profiles/' + $friendCode + '/ownerUid').val() === auth.uid",
         "$id": {
-          ".write": "auth != null && ((!data.exists() && newData.child('senderUid').val() === auth.uid && (root.child('profiles/' + newData.child('fromFriendCode').val() + '/ownerUid').val() === auth.uid || root.child('presence/' + newData.child('fromFriendCode').val() + '/ownerUid').val() === auth.uid)) || (!newData.exists() && (root.child('profiles/' + $friendCode + '/ownerUid').val() === auth.uid || root.child('presence/' + $friendCode + '/ownerUid').val() === auth.uid)))",
+          ".write": "auth != null && ((!data.exists() && newData.child('senderUid').val() === auth.uid && (root.child('profiles/' + newData.child('fromFriendCode').val() + '/ownerUid').val() === auth.uid)) || (!newData.exists() && (root.child('profiles/' + $friendCode + '/ownerUid').val() === auth.uid)))",
           ".validate": "newData.hasChildren(['fromId', 'fromFriendCode', 'senderUid']) && newData.child('senderUid').val() === auth.uid && newData.child('fromId').isString() && newData.child('fromId').val().length <= 64 && newData.child('fromFriendCode').isString() && newData.child('fromFriendCode').val().length <= 16 && (!newData.child('fromName').exists() || (newData.child('fromName').isString() && newData.child('fromName').val().length <= 40))"
         }
       }
     },
     "notices": {
       "$friendCode": {
-        ".read": "auth != null && (root.child('profiles/' + $friendCode + '/ownerUid').val() === auth.uid || root.child('presence/' + $friendCode + '/ownerUid').val() === auth.uid)",
+        ".read": "auth != null && root.child('profiles/' + $friendCode + '/ownerUid').val() === auth.uid",
         "$id": {
-          ".write": "auth != null && ((!data.exists() && newData.child('senderUid').val() === auth.uid && (root.child('profiles/' + newData.child('fromFriendCode').val() + '/ownerUid').val() === auth.uid || root.child('presence/' + newData.child('fromFriendCode').val() + '/ownerUid').val() === auth.uid)) || (!newData.exists() && (root.child('profiles/' + $friendCode + '/ownerUid').val() === auth.uid || root.child('presence/' + $friendCode + '/ownerUid').val() === auth.uid)))",
+          ".write": "auth != null && ((!data.exists() && newData.child('senderUid').val() === auth.uid && (root.child('profiles/' + newData.child('fromFriendCode').val() + '/ownerUid').val() === auth.uid)) || (!newData.exists() && (root.child('profiles/' + $friendCode + '/ownerUid').val() === auth.uid)))",
           ".validate": "newData.hasChildren(['fromId', 'fromFriendCode', 'senderUid', 'type']) && newData.child('senderUid').val() === auth.uid && newData.child('fromId').isString() && newData.child('fromId').val().length <= 64 && newData.child('fromFriendCode').isString() && newData.child('fromFriendCode').val().length <= 16 && (newData.child('type').val() === 'accept' || newData.child('type').val() === 'remove')"
         }
       }
     },
     "guilds": {
       ".read": "auth != null",
+      ".indexOn": [
+        "totalXp"
+      ],
       "$code": {
-        ".write": "auth != null",
-        ".validate": "newData.hasChildren(['code', 'name', 'tag']) && newData.child('code').isString() && newData.child('code').val().length <= 16 && newData.child('name').isString() && newData.child('name').val().length <= 32 && newData.child('tag').isString() && newData.child('tag').val().length <= 6"
+        ".write": "auth != null && ((!data.exists() && newData.exists() && root.child('profiles/' + newData.child('leaderCode').val() + '/ownerUid').val() === auth.uid) || (data.exists() && root.child('profiles/' + data.child('leaderCode').val() + '/ownerUid').val() === auth.uid))",
+        ".validate": "newData.hasChildren(['code', 'name', 'tag', 'leaderCode']) && newData.child('code').val() === $code && newData.child('name').isString() && newData.child('name').val().length <= 32 && newData.child('tag').isString() && newData.child('tag').val().length <= 6 && (!data.exists() || newData.child('leaderCode').val() === data.child('leaderCode').val())",
+        "members": {
+          "$friendCode": {
+            ".write": "auth != null && root.child('guilds/' + $code).exists() && root.child('profiles/' + $friendCode + '/ownerUid').val() === auth.uid",
+            ".validate": "newData.hasChildren(['friendCode', 'name', 'role', 'xp']) && newData.child('friendCode').val() === $friendCode && newData.child('name').isString() && newData.child('name').val().length <= 40 && newData.child('xp').isNumber() && newData.child('xp').val() >= 0 && newData.child('xp').val() <= 10000000 && (newData.child('role').val() === 'member' || (newData.child('role').val() === 'leader' && newData.parent().parent().child('leaderCode').val() === $friendCode))"
+          }
+        }
       }
     },
     "admins": {

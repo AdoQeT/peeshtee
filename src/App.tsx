@@ -1,4 +1,5 @@
 import { logger } from './utils/logger';
+import { RotateDeviceHint } from './components/RotateDeviceHint';
 import { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
 import { X } from 'lucide-react';
 import {
@@ -78,7 +79,7 @@ const SHUFFLE_STYLES: ShuffleStyle[] = [
   'farot_wave'
 ];
 
-const SETTINGS_STORAGE_KEY = 'project_p_settings';
+const SETTINGS_STORAGE_KEY = 'deckly_settings';
 
 function loadSavedSettings(): GameSettings {
   try {
@@ -335,7 +336,7 @@ export default function App() {
   // First-time visitor onboarding check & unique friend code claim
   useEffect(() => {
     try {
-      const completed = localStorage.getItem('project_p_onboarding_completed');
+      const completed = localStorage.getItem('deckly_onboarding_completed');
       if (!completed && isDefaultPlayerName(userProfile.name)) {
         setIsWelcomeOpen(true);
       }
@@ -352,7 +353,7 @@ export default function App() {
   // Active match disconnect/crash recovery check
   useEffect(() => {
     try {
-      const raw = localStorage.getItem('project_p_active_match');
+      const raw = localStorage.getItem('deckly_active_match');
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && parsed.roomCode && Date.now() - parsed.timestamp < 180000) {
@@ -633,7 +634,7 @@ export default function App() {
           <button
             onClick={() => {
               sound.playClick();
-              localStorage.removeItem('project_p_active_match');
+              localStorage.removeItem('deckly_active_match');
               setActiveMatchRecovery(null);
             }}
             className="p-1 text-slate-400 hover:text-white cursor-pointer"
@@ -643,6 +644,8 @@ export default function App() {
           </button>
         </div>
       )}
+
+      {(screen === 'game' || screen === 'uno') && <RotateDeviceHint />}
 
       {/* Screen View */}
       {screen === 'menu' ? (

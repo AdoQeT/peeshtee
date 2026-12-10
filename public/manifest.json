@@ -1,7 +1,7 @@
 {
-  "name": "Pişti: Overdrive",
-  "short_name": "Pişti",
-  "description": "Yeni nesil arcade Pişti ve RENQ kart oyunu.",
+  "name": "DECKLY",
+  "short_name": "Deckly",
+  "description": "Arcade kart oyunları: Pişti, RENQ ve daha fazlası.",
   "start_url": "./",
   "display": "standalone",
   "orientation": "landscape",

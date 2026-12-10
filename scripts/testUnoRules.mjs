@@ -102,7 +102,7 @@ test('cardPhysicsEngine: motionType=play produces smooth GPU-only keyframes with
     });
 
     assert.ok(plan.keyframes.length >= 11, `${motionType} has smooth keyframes`);
-    assert.ok(plan.durationMs >= 380, `${motionType} has valid duration`);
+    assert.ok(plan.durationMs >= 180 && plan.durationMs <= 760, `${motionType} has valid duration`);
     assert.equal(
       plan.keyframes.every(kf => !('filter' in kf)),
       true,

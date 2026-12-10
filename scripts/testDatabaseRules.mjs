@@ -313,3 +313,28 @@ test('database.rules.json: optional live @firebase/rules-unit-testing check when
     await testEnv.cleanup();
   }
 });
+
+test('database.rules.json: guilds are owned by their leader and members manage only themselves', () => {
+  const g = rulesJson.rules.guilds.$code;
+  const root = makeSnapshot({ profiles: { 111111: { ownerUid: 'leader' }, 222222: { ownerUid: 'other' } }, guilds: { G: {} } });
+  const data = makeSnapshot({ leaderCode: '111111' });
+  const gone = makeSnapshot(null);
+  const canWrite = (uid) => evalRule(g['.write'], { auth: { uid }, root, data, newData: gone });
+  assert.equal(canWrite('leader'), true);
+  assert.equal(canWrite('other'), false);
+  const member = (uid) => evalRule(g.members.$friendCode['.write'], { auth: { uid }, root, $code: 'G', $friendCode: '222222' });
+  assert.equal(member('other'), true);
+  assert.equal(member('leader'), false);
+});
+
+test('database.rules.json: a stale presence record cannot be taken over from the profile owner', () => {
+  const rule = rulesJson.rules.presence.$friendCode['.write'];
+  const root = makeSnapshot({ profiles: { 111111: { ownerUid: 'owner' } } });
+  const attempt = (uid) => evalRule(rule, {
+    auth: { uid }, root, now: 100000, $friendCode: '111111',
+    data: makeSnapshot({ ownerUid: 'owner', lastSeen: 1 }),
+    newData: makeSnapshot({ ownerUid: uid })
+  });
+  assert.equal(attempt('owner'), true);
+  assert.equal(attempt('attacker'), false);
+});

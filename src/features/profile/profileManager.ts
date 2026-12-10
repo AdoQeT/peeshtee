@@ -312,12 +312,8 @@ export interface UserProfile {
   };
 }
 
-const STORAGE_KEY = 'project_p_user_profile_v2';
-const OWNER_VERIFIED_UID_KEY = 'project_p_verified_admin_uid';
-const VALID_OWNER_PASSCODES = [
-  '01.02.1995',
-  'zeitnotisthegreatest'
-];
+const STORAGE_KEY = 'deckly_user_profile_v3';
+const OWNER_VERIFIED_UID_KEY = 'deckly_verified_admin_uid_v3';
 
 /**
  * Checks whether the current device session has a verified developer token.
@@ -332,45 +328,28 @@ export function isDeviceOwnerVerified(): boolean {
 }
 
 /**
- * Verifies developer/owner status via developer passcode or RTDB admin node.
- * Unlocks the 👑 Crown badge for both co-developers.
+ * Verifies developer/owner status. The only source of truth is the server-managed
+ * `admins/{uid}` node, which clients can read for themselves but never write.
  */
-export async function grantOwnerAccess(passcode?: string): Promise<boolean> {
+export async function grantOwnerAccess(): Promise<boolean> {
   try {
-    const cleanPass = (passcode || '').trim().toLowerCase();
-    let verified = false;
-
-    if (cleanPass && VALID_OWNER_PASSCODES.includes(cleanPass)) {
-      verified = true;
-    } else if (rtdb) {
-      const authUser = await ensureFirebaseAuth().catch(() => null);
-      const uid = authUser?.uid;
-      if (uid) {
-        const snap = await get(ref(rtdb, `admins/${uid}`));
-        if (snap.exists() && snap.val() === true) {
-          verified = true;
-        }
-      }
+    const authUser = await ensureFirebaseAuth();
+    if (!authUser) return false;
+    const snap = await get(ref(rtdb, `admins/${authUser.uid}`));
+    if (snap.val() !== true) {
+      localStorage.removeItem(OWNER_VERIFIED_UID_KEY);
+      return false;
     }
-
-    if (verified) {
-      const token = `owner_verified_${Date.now()}`;
-      localStorage.setItem(OWNER_VERIFIED_UID_KEY, token);
-      const profile = getUserProfile();
-      profile.isOwner = true;
-      if (isDefaultPlayerName(profile.name)) {
-        profile.name = 'Ado';
-      }
-      profile.customTitle = '👑 Geliştirici & Kurucu';
-      saveUserProfile(profile);
-      return true;
-    }
-
-    localStorage.removeItem(OWNER_VERIFIED_UID_KEY);
+    localStorage.setItem(OWNER_VERIFIED_UID_KEY, authUser.uid);
+    const profile = getUserProfile();
+    profile.isOwner = true;
+    profile.customTitle = '👑 Geliştirici & Kurucu';
+    saveUserProfile(profile);
+    return true;
   } catch (err) {
     logger.warn('Owner verification error:', err);
+    return false;
   }
-  return false;
 }
 
 export function isDefaultPlayerName(name?: string): boolean {
@@ -395,7 +374,7 @@ export function clearAllUserData(): void {
   try {
     localStorage.removeItem(STORAGE_KEY);
     localStorage.removeItem(OWNER_VERIFIED_UID_KEY);
-    localStorage.removeItem('project_p_active_match');
+    localStorage.removeItem('deckly_active_match');
   } catch (err) {
     logger.warn('Failed to clear user data:', err);
   }
@@ -404,10 +383,10 @@ export function clearAllUserData(): void {
 export function exportUserDataAsJson(): void {
   try {
     const profile = getUserProfile();
-    const rawSettings = localStorage.getItem('project_p_settings');
+    const rawSettings = localStorage.getItem('deckly_settings');
     const payload = {
       exportedAt: new Date().toISOString(),
-      app: 'Peeshtee: Overdrive',
+      app: 'Deckly',
       profile,
       settings: rawSettings ? JSON.parse(rawSettings) : null
     };
@@ -415,7 +394,7 @@ export function exportUserDataAsJson(): void {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `peeshtee_verilerim_${profile.friendCode || 'oyuncu'}.json`;
+    a.download = `deckly_verilerim_${profile.friendCode || 'oyuncu'}.json`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -453,8 +432,8 @@ export async function deleteAccountAndRemoteData(): Promise<UserProfile> {
 
   clearAllUserData();
   try {
-    localStorage.removeItem('project_p_settings');
-    localStorage.removeItem('project_p_onboarding_completed');
+    localStorage.removeItem('deckly_settings');
+    localStorage.removeItem('deckly_onboarding_completed');
     sessionStorage.clear();
   } catch {}
 
@@ -712,6 +691,10 @@ export async function claimUniqueFriendCode(profile: UserProfile): Promise<strin
   return profile.friendCode;
 }
 
+function clamp(value: number | undefined, min: number, max: number, fallback: number): number {
+  return Math.max(min, Math.min(max, value || fallback));
+}
+
 export async function syncProfileToFirebase(profile: UserProfile): Promise<void> {
   if (!profile.friendCode) return;
   try {
@@ -726,9 +709,10 @@ export async function syncProfileToFirebase(profile: UserProfile): Promise<void>
       avatarThumb: profile.customAvatarDataUrl || null,
       customTitle: profile.customTitle || null,
       isOwner: profile.isOwner || false,
-      level: profile.level || 1,
-      xp: profile.xp || 0,
-      elo: profile.elo || 1000,
+      // Clamped to the ranges database.rules.json accepts; one bad value would reject the whole write.
+      level: clamp(profile.level, 1, 500, 1),
+      xp: clamp(profile.xp, 0, 10_000_000, 0),
+      elo: clamp(profile.elo, 800, 3000, 1000),
       unlockedAchievements: profile.unlockedAchievements || [],
       stats: profile.stats || {},
       lastOnline: Date.now()
@@ -963,8 +947,12 @@ const DAILY_CHALLENGE_POOL: Omit<DailyTask, 'current' | 'claimed'>[] = [
   }
 ];
 
+function localDateKey(d: Date = new Date()): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 function createInitialDailyTasks(dateSeedStr?: string): DailyTask[] {
-  const seedStr = dateSeedStr || new Date().toISOString().slice(0, 10);
+  const seedStr = dateSeedStr || localDateKey();
   let hash = 0;
   for (let i = 0; i < seedStr.length; i++) {
     hash = (hash * 31 + seedStr.charCodeAt(i)) >>> 0;
@@ -982,7 +970,7 @@ function createInitialDailyTasks(dateSeedStr?: string): DailyTask[] {
 
 export function getOrInitDailyTasks(forcedProfile?: UserProfile): DailyTask[] {
   const profile = forcedProfile || getUserProfile();
-  const todayStr = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
+  const todayStr = localDateKey();
 
   if (!profile.dailyTasks || profile.dailyTasks.lastResetDate !== todayStr) {
     profile.dailyTasks = {

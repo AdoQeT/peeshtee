@@ -1,3 +1,4 @@
+import { useEscapeKey } from '../hooks/useEscapeKey';
 import { logger } from '../utils/logger';
 import React, { useState, useEffect, useRef } from 'react';
 import {
@@ -916,10 +917,14 @@ export const MultiplayerModal: React.FC<MultiplayerModalProps> = ({
   const occupiedCount = slots.filter(s => (s.peerId && s.peerId !== '') || s.isAI).length;
   const isHost = lobbyRole === 'host';
 
+  useEscapeKey(isOpen, onClose);
+
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md animate-in fade-in select-none">
+    <div
+      role="dialog"
+      aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md animate-in fade-in select-none">
       <div className="relative w-full max-w-2xl max-h-[92vh] flex flex-col rounded-3xl bg-slate-950/95 backdrop-blur-xl border border-white/15 shadow-[0_25px_70px_rgba(0,0,0,0.85)] overflow-hidden">
         {/* Header */}
         <div className="px-5 py-4 border-b border-white/10 bg-slate-950 flex items-center justify-between shrink-0">

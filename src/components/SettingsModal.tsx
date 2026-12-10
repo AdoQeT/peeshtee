@@ -1,3 +1,6 @@
+import { leaveGuild } from '../features/guild/guildManager';
+import { BRAND_NAME } from '../config/brand';
+import { useEscapeKey } from '../hooks/useEscapeKey';
 import React, { useState } from 'react';
 import {
   X,
@@ -44,6 +47,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const t = translations[lang];
   const userProfile = getUserProfile();
   const userLevel = calculateLevel(userProfile.xp || 0).level;
+
+  useEscapeKey(isOpen, onClose);
 
   if (!isOpen) return null;
 
@@ -150,7 +155,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-fadeIn select-none">
+    <div
+      role="dialog"
+      aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-fadeIn select-none">
       <div className="relative w-full max-w-xl max-h-[92vh] flex flex-col glass-panel-glow rounded-3xl p-6 sm:p-7 text-slate-100 shadow-2xl border border-white/15 overflow-hidden">
         {/* Close Button */}
         <button
@@ -754,8 +761,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
                 <p className="text-xs text-slate-300 leading-relaxed">
                   {lang === 'en'
-                    ? 'Peeshtee: Overdrive uses anonymous Firebase authentication solely for live multiplayer synchronization and friend codes. No email, phone number, or personal identity is collected. Your match history and preferences are stored locally on your device, and your public profile card is synced under your 6-digit friend code.'
-                    : 'Peeshtee: Overdrive yalnızca canlı çok oyunculu oda senkronizasyonu ve arkadaş kodu eşleşmesi için anonim Firebase kimlik doğrulaması kullanır. E-posta, telefon veya kişisel kimlik bilgisi toplanmaz. Maç geçmişiniz ve tercihleriniz cihazınızda yerel olarak saklanır; genel profil kartınız ise 6 haneli arkadaş kodunuz altında senkronize edilir.'}
+                    ? `${BRAND_NAME} uses anonymous Firebase authentication solely for live multiplayer synchronization and friend codes. No email, phone number, or personal identity is collected. Your match history and preferences are stored locally on your device, and your public profile card is synced under your 6-digit friend code.`
+                    : `${BRAND_NAME} yalnızca canlı çok oyunculu oda senkronizasyonu ve arkadaş kodu eşleşmesi için anonim Firebase kimlik doğrulaması kullanır. E-posta, telefon veya kişisel kimlik bilgisi toplanmaz. Maç geçmişiniz ve tercihleriniz cihazınızda yerel olarak saklanır; genel profil kartınız ise 6 haneli arkadaş kodunuz altında senkronize edilir.`}
                 </p>
               </div>
 
@@ -830,6 +837,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         onClick={async () => {
                           setIsDeletingAccount(true);
                           sound.playClick();
+                          // Leave the guild first: the rules need the profile record to authorise it.
+                          await leaveGuild(getUserProfile());
                           const fresh = await deleteAccountAndRemoteData();
                           setIsDeletingAccount(false);
                           setConfirmDeleteOpen(false);

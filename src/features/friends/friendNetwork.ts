@@ -254,7 +254,8 @@ export class FriendNetwork {
             this.noticeListeners.forEach(cb => cb(notice));
             this.notifyListeners();
           } else if (notice.type === 'remove') {
-            removeFriend(notice.fromId, notice.fromFriendCode, notice.fromName);
+            // Only fromFriendCode is verified by the database rules; id/name could be forged.
+            removeFriend('', notice.fromFriendCode);
             this.syncFriendPresenceListeners();
             this.noticeListeners.forEach(cb => cb(notice));
             this.notifyListeners();

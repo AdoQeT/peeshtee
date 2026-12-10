@@ -1,4 +1,4 @@
-import { rtdb, ref, get, query, limitToLast } from '../../core/firebase';
+import { rtdb, ref, get, query, orderByChild, limitToLast } from '../../core/firebase';
 import { logger } from '../../utils/logger';
 import { getUserProfile } from '../profile/profileManager';
 
@@ -19,21 +19,31 @@ export interface LeaderboardEntry {
   unoWins: number;
 }
 
-let cachedLeaderboard: { timestamp: number; data: LeaderboardEntry[] } | null = null;
+type LeaderboardCategory = 'xp' | 'elo' | 'wins' | 'pistis';
+
+const ORDER_FIELD: Record<LeaderboardCategory, string> = {
+  xp: 'xp',
+  elo: 'elo',
+  wins: 'stats/wins',
+  pistis: 'stats/pistiCount'
+};
+
+const cachedLeaderboard: Partial<Record<LeaderboardCategory, { timestamp: number; data: LeaderboardEntry[] }>> = {};
 const CACHE_DURATION_MS = 25000; // 25s cache
 
 export async function fetchLeaderboard(
   category: 'xp' | 'elo' | 'wins' | 'pistis' = 'xp'
 ): Promise<LeaderboardEntry[]> {
   const now = Date.now();
-  if (cachedLeaderboard && now - cachedLeaderboard.timestamp < CACHE_DURATION_MS) {
-    return sortLeaderboardEntries(cachedLeaderboard.data, category);
+  const cached = cachedLeaderboard[category];
+  if (cached && now - cached.timestamp < CACHE_DURATION_MS) {
+    return sortLeaderboardEntries(cached.data, category);
   }
 
   try {
     if (!rtdb) return getFallbackLeaderboard(category);
 
-    const profilesQuery = query(ref(rtdb, 'profiles'), limitToLast(60));
+    const profilesQuery = query(ref(rtdb, 'profiles'), orderByChild(ORDER_FIELD[category]), limitToLast(60));
     const snap = await get(profilesQuery);
 
     if (snap.exists()) {
@@ -75,7 +85,7 @@ export async function fetchLeaderboard(
         });
       });
 
-      cachedLeaderboard = { timestamp: now, data: entries };
+      cachedLeaderboard[category] = { timestamp: now, data: entries };
       return sortLeaderboardEntries(entries, category);
     }
   } catch (err) {

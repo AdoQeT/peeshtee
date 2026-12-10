@@ -1,7 +1,7 @@
 import React, { useLayoutEffect, useRef } from 'react';
 import { Card, ShuffleStyle, TableTheme } from '../types/game';
 import { CARD_DIMENSIONS, CardBackSurface, CardFrontSurface } from './CardView';
-import { cardPhysics } from '../core/physics/cardPhysicsEngine';
+import { FlyingCard3D } from './animation/FlyingCard3D';
 import { sound } from '../core/audio/soundEngine';
 
 export interface FlyingCardData {
@@ -53,161 +53,19 @@ const FlyingCardItemInner: React.FC<{ fc: FlyingCardData; cardBack: string; them
   fc,
   cardBack,
   theme = 'traditional'
-}) => {
-  const outerRef = useRef<HTMLDivElement | null>(null);
-  const inner3DRef = useRef<HTMLDivElement | null>(null);
-  const onCompleteRef = useRef(fc.onComplete);
-  onCompleteRef.current = fc.onComplete;
-
-  const size = fc.size || 'md';
-  const duration = fc.duration ?? 400;
-  const startScale = fc.startScale ?? 1;
-  const targetScale = fc.targetScale ?? 1;
-  const arcHeight = fc.arcHeight ?? 38;
-
-  useLayoutEffect(() => {
-    const el = outerRef.current;
-    const inner = inner3DRef.current;
-    if (!el) return;
-
-    const plan = cardPhysics.generateFlightPlan(
-      {
-        startX: fc.startX,
-        startY: fc.startY,
-        targetX: fc.targetX,
-        targetY: fc.targetY,
-        startRotation: fc.startRotation,
-        targetRotation: fc.targetRotation,
-        startFaceUp: fc.startFaceUp,
-        endFaceUp: fc.endFaceUp,
-        startScale,
-        targetScale,
-        arcHeight,
-        waypointX: fc.waypointX,
-        waypointY: fc.waypointY,
-        waypointRotation: fc.waypointRotation,
-        waypointScale: fc.waypointScale,
-        waypointOffset: fc.waypointOffset,
-        motionType: fc.motionType
-      },
-      duration
-    );
-
-    const flightAnim = el.animate(plan.keyframes, {
-      duration: plan.durationMs,
-      easing: plan.easing,
-      fill: 'forwards'
-    });
-
-    let flipAnim: Animation | null = null;
-    if (inner && plan.flipKeyframes) {
-      flipAnim = inner.animate(plan.flipKeyframes, {
-        duration: plan.durationMs,
-        easing: 'cubic-bezier(0.25, 1, 0.35, 1)',
-        fill: 'forwards'
-      });
-    }
-
-    let finished = false;
-    const triggerComplete = () => {
-      if (!finished) {
-        finished = true;
-        onCompleteRef.current?.();
-      }
-    };
-
-    flightAnim.onfinish = triggerComplete;
-    const fallbackTimer = window.setTimeout(triggerComplete, plan.durationMs + 30);
-
-    return () => {
-      finished = true;
-      window.clearTimeout(fallbackTimer);
-      flightAnim.cancel();
-      flipAnim?.cancel();
-    };
-  }, [
-    fc.startX,
-    fc.startY,
-    fc.targetX,
-    fc.targetY,
-    fc.startRotation,
-    fc.targetRotation,
-    fc.startFaceUp,
-    fc.endFaceUp,
-    fc.waypointX,
-    fc.waypointY,
-    fc.waypointRotation,
-    fc.waypointScale,
-    fc.waypointOffset,
-    duration,
-    startScale,
-    targetScale,
-    arcHeight
-  ]);
-
-  const sizeClasses = CARD_DIMENSIONS[size].classes;
-  const initialRotY = fc.startFaceUp ? 0 : 180;
-
-  return (
-    <div
-      ref={outerRef}
-      style={{
-        position: 'fixed',
-        left: 0,
-        top: 0,
-        zIndex: fc.zIndex ?? 60,
-        perspective: '1000px',
-        transformStyle: 'preserve-3d',
-        pointerEvents: 'none',
-        transform: `translate3d(${fc.startX}px, ${fc.startY}px, 0) translate(-50%, -50%) rotate(${fc.startRotation}deg) scale(${startScale})`,
-        willChange: 'transform',
-        boxShadow: '0 14px 28px rgba(0, 0, 0, 0.5)'
-      }}
-      className={sizeClasses}
-    >
-      <div
-        ref={inner3DRef}
-        style={{
-          width: '100%',
-          height: '100%',
-          position: 'relative',
-          transformStyle: 'preserve-3d',
-          transform: `rotateY(${initialRotY}deg)`,
-          willChange: 'transform'
-        }}
-        className="rounded-[inherit]"
-      >
-        {/* Front Face (0deg) */}
-        <div
-          style={{
-            position: 'absolute',
-            inset: 0,
-            backfaceVisibility: 'hidden',
-            WebkitBackfaceVisibility: 'hidden',
-            transform: 'rotateY(0deg)'
-          }}
-          className="rounded-[inherit]"
-        >
-          <CardFrontSurface card={fc.card} theme={theme} />
-        </div>
-
-        {/* Back Face (180deg) */}
-        <div
-          style={{
-            position: 'absolute',
-            inset: 0,
-            backfaceVisibility: 'hidden',
-            WebkitBackfaceVisibility: 'hidden',
-            transform: 'rotateY(180deg)'
-          }}
-          className="rounded-[inherit]"
-        >
-          <CardBackSurface cardBack={cardBack} />
-        </div>
-      </div>
-    </div>
-  );
-};
+}) => (
+  <FlyingCard3D
+    id={fc.id}
+    flight={fc}
+    sizeClass={CARD_DIMENSIONS[fc.size || 'md'].classes}
+    zIndex={fc.zIndex ?? 60}
+    defaultDuration={400}
+    defaultArcHeight={38}
+    front={<CardFrontSurface card={fc.card} theme={theme} />}
+    back={<CardBackSurface cardBack={cardBack} />}
+    onComplete={fc.onComplete}
+  />
+);
 
 const FlyingCardItem = React.memo(FlyingCardItemInner, (prev, next) =>
   prev.fc.id === next.fc.id &&

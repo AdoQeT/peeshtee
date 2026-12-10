@@ -5,7 +5,7 @@ import { es } from './locales/es';
 
 export type Language = 'tr' | 'en' | 'de' | 'es';
 
-const STORAGE_KEY = 'project_p_lang';
+const STORAGE_KEY = 'deckly_lang';
 const listeners = new Set<(lang: Language) => void>();
 
 export function getLanguage(): Language {

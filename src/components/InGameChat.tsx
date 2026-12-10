@@ -30,7 +30,7 @@ export const InGameChat: React.FC<InGameChatProps> = ({
   useEffect(() => onLanguageChange(setLang), []);
   const t = translations[lang];
 
-  const [isOpen, setIsOpen] = useState(true);
+  const [isOpen, setIsOpen] = useState(() => window.innerWidth >= 1024 && window.innerHeight >= 600);
   const [inputText, setInputText] = useState('');
   const [unreadCount, setUnreadCount] = useState(0);
   const [spamWarning, setSpamWarning] = useState<string | null>(null);

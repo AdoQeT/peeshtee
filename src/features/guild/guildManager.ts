@@ -1,6 +1,6 @@
-import { ref, get, set, update } from 'firebase/database';
+import { ref, get, set } from 'firebase/database';
 import { rtdb as db, ensureFirebaseAuth } from '../../core/firebase';
-import { UserProfile } from '../profile/profileManager';
+import { UserProfile, syncProfileToFirebase } from '../profile/profileManager';
 import { logger } from '../../utils/logger';
 
 export interface GuildMember {
@@ -34,8 +34,8 @@ export interface GuildData {
   dailyQuest: GuildDailyQuest;
 }
 
-const LOCAL_GUILD_KEY = 'project_p_my_guild_code';
-const LOCAL_GUILD_CACHE_KEY = 'project_p_guild_cache';
+const LOCAL_GUILD_KEY = 'deckly_my_guild_code';
+const LOCAL_GUILD_CACHE_KEY = 'deckly_guild_cache';
 
 const GUILD_QUEST_POOL = [
   { title: 'Lonca olarak 10 maç tamamla', target: 10, rewardXp: 250 },
@@ -70,6 +70,12 @@ function generateGuildCode(): string {
     out += chars[Math.floor(Math.random() * chars.length)];
   }
   return out;
+}
+
+/** Guild XP is derived from the roster so no client needs to write a shared counter. */
+function withDerivedTotals(guild: GuildData): GuildData {
+  const totalXp = Object.values(guild.members || {}).reduce((sum, m) => sum + (m.xp || 0), 0);
+  return { ...guild, totalXp };
 }
 
 export function getMyGuildCode(): string | null {
@@ -108,7 +114,7 @@ export async function createGuild(
   emblem: string,
   profile: UserProfile
 ): Promise<GuildData> {
-  const cleanName = name.trim().slice(0, 28) || 'Peeshtee Loncası';
+  const cleanName = name.trim().slice(0, 28) || 'Arcade Loncası';
   const cleanTag = tag.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4) || 'PST';
   const code = generateGuildCode();
   const member: GuildMember = {
@@ -134,16 +140,11 @@ export async function createGuild(
     dailyQuest: buildDailyGuildQuest()
   };
 
+  // Rules verify guild ownership through the profile record, so it must exist first.
+  await ensureFirebaseAuth();
+  await syncProfileToFirebase(profile);
+  await set(ref(db, `guilds/${code}`), guild);
   saveLocalGuildCache(guild);
-
-  try {
-    await ensureFirebaseAuth();
-    if (db) {
-      await set(ref(db, `guilds/${code}`), guild);
-    }
-  } catch (err) {
-    logger.warn('Guild RTDB create fallback to local cache:', err);
-  }
 
   return guild;
 }
@@ -161,7 +162,7 @@ export async function fetchGuild(code: string): Promise<GuildData | null> {
         if (!data.dailyQuest || data.dailyQuest.dateKey !== today) {
           data.dailyQuest = buildDailyGuildQuest(today);
         }
-        return data;
+        return withDerivedTotals(data);
       }
     }
   } catch (err) {
@@ -189,29 +190,23 @@ export async function joinGuild(code: string, profile: UserProfile): Promise<Gui
     joinedAt: Date.now()
   };
 
-  const updated: GuildData = {
+  const updated: GuildData = withDerivedTotals({
     ...existing,
-    totalXp: existing.members?.[profile.friendCode]
-      ? existing.totalXp
-      : (existing.totalXp || 0) + (profile.xp || 0),
     members: {
       ...(existing.members || {}),
       [profile.friendCode]: member
     }
-  };
+  });
 
-  saveLocalGuildCache(updated);
   try {
     await ensureFirebaseAuth();
-    if (db) {
-      await update(ref(db, `guilds/${normalized}`), {
-        [`members/${profile.friendCode}`]: member,
-        totalXp: updated.totalXp
-      });
-    }
+    await syncProfileToFirebase(profile);
+    await set(ref(db, `guilds/${normalized}/members/${profile.friendCode}`), member);
   } catch (err) {
     logger.warn('Guild RTDB join error:', err);
+    return null;
   }
+  saveLocalGuildCache(updated);
   return updated;
 }
 
@@ -223,7 +218,16 @@ export async function leaveGuild(profile: UserProfile): Promise<void> {
   try {
     await ensureFirebaseAuth();
     if (db) {
-      await set(ref(db, `guilds/${code}/members/${profile.friendCode}`), null);
+      const guildRef = ref(db, `guilds/${code}`);
+      const guild = (await get(guildRef)).val() as GuildData | null;
+      if (!guild) return;
+      const others = Object.keys(guild.members || {}).filter(c => c !== profile.friendCode);
+      // A leader leaving an otherwise empty guild removes it instead of orphaning it.
+      if (guild.leaderCode === profile.friendCode && others.length === 0) {
+        await set(guildRef, null);
+      } else {
+        await set(ref(db, `guilds/${code}/members/${profile.friendCode}`), null);
+      }
     }
   } catch (err) {
     logger.warn('Guild RTDB leave error:', err);
@@ -239,6 +243,7 @@ export async function fetchGuildLeaderboard(): Promise<GuildData[]> {
         const raw = snap.val() as Record<string, GuildData>;
         return Object.values(raw)
           .filter(g => g && g.code && g.name)
+          .map(withDerivedTotals)
           .sort((a, b) => (b.totalXp || 0) - (a.totalXp || 0))
           .slice(0, 20);
       }

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { BRAND_NAME, BRAND_GAMES } from '../config/brand';
 import {
   Play,
   Users,
@@ -89,7 +90,9 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   );
   const [isComingSoonOpen, setIsComingSoonOpen] = useState<boolean>(false);
   const [isLeaderboardOpen, setIsLeaderboardOpen] = useState<boolean>(false);
-  const [isQuestsOpen, setIsQuestsOpen] = useState<boolean>(true);
+  const [isQuestsOpen, setIsQuestsOpen] = useState<boolean>(
+    () => window.innerWidth >= 1500 && window.innerHeight >= 700
+  );
   const [lang, setLang] = useState<Language>(getLanguage());
   const [isTransitioningLang, setIsTransitioningLang] = useState(false);
   const t = translations[lang];
@@ -149,7 +152,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
           onOpenFriends();
         }
       }}
-      className={`relative min-h-screen w-full flex flex-col items-center justify-between p-4 sm:p-6 overflow-hidden select-none transition-opacity duration-200 ${
+      className={`relative h-[100dvh] w-full flex flex-col items-center justify-between p-4 sm:p-6 overflow-x-hidden overflow-y-auto select-none transition-opacity duration-200 ${
         isTransitioningLang ? 'opacity-30 scale-[0.995]' : 'opacity-100 scale-100'
       } ${bgGradient}`}
     >
@@ -192,22 +195,22 @@ export const MainMenu: React.FC<MainMenuProps> = ({
       )}
 
       {/* Clean Top Navigation Bar */}
-      <header className="relative z-20 w-full max-w-6xl flex items-center justify-between gap-3 px-2 py-1">
+      <header className="relative z-20 shrink-0 w-full max-w-6xl flex flex-wrap items-center justify-center sm:justify-between gap-3 px-2 py-1">
         {/* Brand Pill */}
         <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-950/90 border border-white/15 shadow-lg">
           <div className="w-6 h-6 rounded-lg bg-gradient-to-br from-amber-400 to-rose-500 flex items-center justify-center text-slate-950 font-black text-xs shadow-sm">
             🂡
           </div>
           <span className="font-cyber font-black text-xs sm:text-sm tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-rose-300 to-cyan-300">
-            PEESHTEE
+            {BRAND_NAME}
           </span>
           <span className="hidden sm:inline text-xs font-mono text-slate-400 border-l border-white/10 pl-2">
-            PİŞTİ & RENQ
+            {BRAND_GAMES}
           </span>
         </div>
 
         {/* Action Controls */}
-        <div className="flex items-center gap-1.5 sm:gap-2">
+        <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
           {/* Profile & Avatar Selector with Micro Level & XP Bar directly underneath */}
           <div className="flex flex-col items-end">
             <button
@@ -347,7 +350,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
       </header>
 
       {/* Sleek Floating / Docked Side Quests Panel (Left Edge) */}
-      <div className="fixed left-3 sm:left-5 top-24 z-30 transition-all duration-300">
+      <div className="fixed left-3 sm:left-5 bottom-3 lg:bottom-auto lg:top-24 z-30 transition-all duration-300">
         {isQuestsOpen ? (
           <div className="w-60 max-w-[85vw] shadow-[0_15px_40px_rgba(0,0,0,0.8)] animate-in fade-in slide-in-from-left-4 duration-200">
             <DailyQuestsWidget
@@ -407,7 +410,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                   : 'bg-gradient-to-b from-white via-amber-200 to-amber-500'
               }`}
             >
-              PEESHTEE
+              {BRAND_NAME}
             </h1>
             <p
               className={`text-xs sm:text-sm font-cyber tracking-[0.28em] font-black -mt-1 ${

@@ -60,7 +60,7 @@ export const tr = {
 
   // Coming Soon Modal
   comingSoonTitle: '🚀 GELECEK GÜNCELLEMELER (YOL HARİTASI)',
-  comingSoonSubtitle: 'Peeshtee Arcade evrenine yakında eklenecek yeni özellikler ve oyunlar',
+  comingSoonSubtitle: 'Deckly Arcade evrenine yakında eklenecek yeni özellikler ve oyunlar',
   rankedTitle: '🏆 Dereceli & Lig Sistemi (Sezonluk Rekabet)',
   rankedDesc: 'Bronz, Gümüş, Altın, Platin ve Elmas ligleri. Maç kazandıkça LP puanı topla, sezon sonu özel altın çerçeve ve rozetler kazan.',
   guildsTitle: '🛡️ Lonca & Kulüp Sistemi (Klan Savaşları)',

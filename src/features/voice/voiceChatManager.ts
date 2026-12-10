@@ -13,7 +13,15 @@ type VoiceListener = (state: VoiceState) => void;
 
 const ICE_SERVERS: RTCIceServer[] = [
   { urls: 'stun:stun.l.google.com:19302' },
-  { urls: 'stun:stun1.l.google.com:19302' }
+  { urls: 'stun:stun1.l.google.com:19302' },
+  // Optional TURN relay for networks where direct peer-to-peer fails (see .env.example)
+  ...(import.meta.env.VITE_TURN_URL
+    ? [{
+        urls: import.meta.env.VITE_TURN_URL as string,
+        username: import.meta.env.VITE_TURN_USERNAME as string,
+        credential: import.meta.env.VITE_TURN_CREDENTIAL as string
+      }]
+    : [])
 ];
 
 /**

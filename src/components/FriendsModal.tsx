@@ -1,3 +1,4 @@
+import { useEscapeKey } from '../hooks/useEscapeKey';
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   X,
@@ -270,10 +271,14 @@ export const FriendsModal: React.FC<FriendsModalProps> = ({
     onInspectProfile(inspected);
   };
 
+  useEscapeKey(isOpen, onClose);
+
   if (!isOpen) return null;
 
   return (
-    <div className={`fixed inset-0 z-50 flex justify-end select-none ${hideBackdrop ? 'pointer-events-none' : ''}`}>
+    <div
+      role="dialog"
+      aria-modal="true" className={`fixed inset-0 z-50 flex justify-end select-none ${hideBackdrop ? 'pointer-events-none' : ''}`}>
       {/* Dimmed backdrop - click to close */}
       {!hideBackdrop && (
         <div

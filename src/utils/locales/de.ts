@@ -60,7 +60,7 @@ export const de = {
 
   // Coming Soon Modal
   comingSoonTitle: '🚀 KOMMENDE UPDATES (ROADMAP)',
-  comingSoonSubtitle: 'Neue Funktionen und Spiele, die bald im Peeshtee Arcade Hub erscheinen',
+  comingSoonSubtitle: 'Neue Funktionen und Spiele, die bald im Deckly Arcade Hub erscheinen',
   rankedTitle: '🏆 Ranglisten- & Ligasystem',
   rankedDesc: 'Steige von Bronze bis Diamant auf. Sammle LP und schalte exklusive goldene Rahmen und Abzeichen frei.',
   guildsTitle: '🛡️ Gilden- & Clubsystem',

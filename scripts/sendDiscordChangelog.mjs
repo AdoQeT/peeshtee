@@ -54,7 +54,7 @@ const changelogDescription = rawDescription
 async function sendWebhook() {
   try {
     const payload = {
-      username: 'Peeshtee Release Bot',
+      username: 'Deckly Release Bot',
       avatar_url: 'https://raw.githubusercontent.com/adoqet/peeshtee/main/public/favicon.ico',
       embeds: [
         {
@@ -63,7 +63,7 @@ async function sendWebhook() {
           color: 0x10B981, // Emerald brand color
           timestamp: new Date().toISOString(),
           footer: {
-            text: 'Project P • Peeshtee: Overdrive'
+            text: 'Deckly'
           }
         }
       ]

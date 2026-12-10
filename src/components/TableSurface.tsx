@@ -774,6 +774,20 @@ export const TableSurface: React.FC<TableSurfaceProps> = React.memo(({
                 {/* FANNED / SPLIT / MERGING 52 PHYSICAL CARDS SPREAD ACROSS TABLE FELT */}
                 <div
                   ref={spreadContainerRef}
+                  role={deckCutState.step === 'waiting_cut' && deckCutState.isHumanCutter ? 'button' : undefined}
+                  tabIndex={deckCutState.step === 'waiting_cut' && deckCutState.isHumanCutter ? 0 : undefined}
+                  aria-label="Desteyi ortadan kes"
+                  onKeyDown={e => {
+                    // Keyboard players cannot point at a card, so Enter/Space cuts the middle.
+                    if (
+                      (e.key === 'Enter' || e.key === ' ') &&
+                      deckCutState.step === 'waiting_cut' &&
+                      deckCutState.isHumanCutter
+                    ) {
+                      e.preventDefault();
+                      onCutDeck?.(26);
+                    }
+                  }}
                   onMouseMove={handleCutMouseMove}
                   onTouchMove={handleCutTouchMove}
                   onMouseLeave={() => deckCutState.isHumanCutter && setHoveredCutIndex(null)}

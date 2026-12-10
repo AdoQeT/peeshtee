@@ -7,7 +7,6 @@ import {
   Player,
   SlamEvent,
   ShuffleStyle,
-  PistiPair,
   OnTableCountState
 } from '../types/game';
 import {
@@ -18,7 +17,19 @@ import {
   createMaskedCard,
   buildMaskedCutDeckForSeat
 } from '../core/deck';
-import { evaluatePlay, calculateRoundBreakdown } from '../core/rules';
+import { calculateRoundBreakdown } from '../core/rules';
+import {
+  resolvePlayOutcome,
+  applySweepToPlayer,
+  nextTurnIndex,
+  pickReaction
+} from '../features/pisti/engine/playOutcome';
+import {
+  scoreRound,
+  awardLeftoverToCollector,
+  dealNextHands
+} from '../features/pisti/engine/roundFlow';
+import { runPlayEffects, buildSlamEvent } from '../features/pisti/effects/playEffects';
 import { chooseAICard, getBotContextualReaction } from '../core/ai/bot';
 import { getLanguage, getRandomBotNames } from '../utils/i18n';
 import { sound } from '../core/audio/soundEngine';
@@ -40,7 +51,6 @@ import { useCardFlightState, getCenter, cardDomElements } from './useCardFlightS
 import { FlyingCardData } from '../components/CardAnimationLayer';
 import { ChatMessage } from '../components/InGameChat';
 import { RoundScoresState } from './useMultiplayerRoom';
-import confetti from 'canvas-confetti';
 
 export interface DeckCutState {
   isActive: boolean;
@@ -1527,28 +1537,18 @@ export function usePistiGame({
           setTableCards(updatedPile);
           setSeenCards(prev => [...prev, placedCard]);
 
-          const evaluation = evaluatePlay(
+          const outcome = resolvePlayOutcome(
             currentTable,
             placedCard,
             settingsRef.current.fiveRuleEnabled
           );
+          const { evaluation } = outcome;
+          const burstAt = { x: potPos.x, y: potPos.y };
 
           // Special Case: 5'e Basmalı Instant Win!
-          if (evaluation.isFiveSlamInstantWin) {
-            triggerShake();
-            sound.playDoublePisti();
-            particleEngine.triggerPistiExplosion(potPos.x, potPos.y, true);
-            confetti({ particleCount: 220, spread: 130, origin: { y: 0.4 } });
-
-            setActiveSlam({
-              id: `slam-five-${Date.now()}`,
-              type: 'five_slam_instant_win',
-              card: placedCard,
-              playerId: actingPlayer.id,
-              playerName: actingPlayer.name,
-              pointsAwarded: 0,
-              timestamp: Date.now()
-            });
+          if (outcome.kind === 'five_slam') {
+            runPlayEffects(outcome, burstAt, triggerShake);
+            setActiveSlam(buildSlamEvent(outcome, placedCard, actingPlayer));
 
             const winTimer = window.setTimeout(() => {
               const latestPlayers = playersRef.current;
@@ -1574,7 +1574,7 @@ export function usePistiGame({
 
           // Case A: Card does NOT sweep
           if (!evaluation.isSweep) {
-            setCurrentTurn(curr => (curr + 1) % currentPlayers.length);
+            setCurrentTurn(curr => nextTurnIndex(curr, currentPlayers.length));
             setTurnTimeRemaining(15);
             setIsActionLocked(false);
             return;
@@ -1606,89 +1606,24 @@ export function usePistiGame({
             return [...prev, ...newlyRevealed];
           });
 
-          const isPisti = evaluation.isPisti;
-          const isDouble = evaluation.isDoublePisti;
-
-          let captureLabel = `+${evaluation.capturedCards.length} KART`;
-
-          if (isDouble) {
-            captureLabel = '🔥 +20P ÇİFTE PİŞTİ!';
-            triggerShake();
-            sound.playDoublePisti();
-            particleEngine.triggerPistiExplosion(potPos.x, potPos.y, true);
-            confetti({ particleCount: 140, spread: 90, origin: { y: 0.5 } });
-
-            setActiveSlam({
-              id: `slam-${Date.now()}`,
-              type: 'double_pisti',
-              card: placedCard,
-              playerId: actingPlayer.id,
-              playerName: actingPlayer.name,
-              pointsAwarded: 20,
-              timestamp: Date.now()
-            });
-          } else if (isPisti) {
-            captureLabel = '🌸 +10P PİŞTİ!';
-            triggerShake();
-            sound.playPistiSlam();
-            particleEngine.triggerPistiExplosion(potPos.x, potPos.y, false);
-            confetti({ particleCount: 80, spread: 70, origin: { y: 0.6 } });
-
-            setActiveSlam({
-              id: `slam-${Date.now()}`,
-              type: 'pisti',
-              card: placedCard,
-              playerId: actingPlayer.id,
-              playerName: actingPlayer.name,
-              pointsAwarded: 10,
-              timestamp: Date.now()
-            });
-          } else if (evaluation.isJackSweep) {
-            captureLabel = `🃏 VALE SÜPÜRDÜ (${evaluation.capturedCards.length})`;
-            sound.playJackSweep();
-            particleEngine.triggerJackVortex(potPos.x, potPos.y);
-
-            setActiveSlam({
-              id: `slam-${Date.now()}`,
-              type: 'jack_sweep',
-              card: placedCard,
-              playerId: actingPlayer.id,
-              playerName: actingPlayer.name,
-              pointsAwarded: 0,
-              timestamp: Date.now()
-            });
-          } else {
-            sound.playMatchSweep();
-          }
+          runPlayEffects(outcome, burstAt, triggerShake);
+          const slam = buildSlamEvent(outcome, placedCard, actingPlayer);
+          if (slam) setActiveSlam(slam);
 
           // Contextual AI speech & emote reactions
-          if (onBotReaction) {
+          const reaction = onBotReaction ? pickReaction(outcome, placedCard, actingPlayer.isAI) : null;
+          if (onBotReaction && reaction) {
             const curLang = getLanguage();
-            if (isPisti || isDouble) {
-              if (actingPlayer.isAI) {
-                const r = getBotContextualReaction('pisti_scored', actingPlayer.personality, curLang);
-                onBotReaction(playerIndex, r.emoji, r.text);
-              } else {
-                const oppBotIdx = currentPlayers.findIndex((p, i) => i !== playerIndex && p.isAI);
-                if (oppBotIdx !== -1) {
-                  const oppBot = currentPlayers[oppBotIdx];
-                  const r = getBotContextualReaction('pisti_suffered', oppBot.personality, curLang);
-                  const botReactTimer = window.setTimeout(() => onBotReaction(oppBotIdx, r.emoji, r.text), 500);
-                  dealTimersRef.current.push(botReactTimer);
-                }
-              }
-            } else if (placedCard.value === 11) {
-              if (actingPlayer.isAI) {
-                const r = getBotContextualReaction('jack_sweep', actingPlayer.personality, curLang);
-                onBotReaction(playerIndex, r.emoji, r.text);
-              } else {
-                const oppBotIdx = currentPlayers.findIndex((p, i) => i !== playerIndex && p.isAI);
-                if (oppBotIdx !== -1) {
-                  const oppBot = currentPlayers[oppBotIdx];
-                  const r = getBotContextualReaction('opponent_jack', oppBot.personality, curLang);
-                  const botReactTimer = window.setTimeout(() => onBotReaction(oppBotIdx, r.emoji, r.text), 500);
-                  dealTimersRef.current.push(botReactTimer);
-                }
+            if (reaction.speaker === 'actor') {
+              const r = getBotContextualReaction(reaction.trigger, actingPlayer.personality, curLang);
+              onBotReaction(playerIndex, r.emoji, r.text);
+            } else {
+              const oppBotIdx = currentPlayers.findIndex((p, i) => i !== playerIndex && p.isAI);
+              if (oppBotIdx !== -1) {
+                const oppBot = currentPlayers[oppBotIdx];
+                const r = getBotContextualReaction(reaction.trigger, oppBot.personality, curLang);
+                const botReactTimer = window.setTimeout(() => onBotReaction(oppBotIdx, r.emoji, r.text), 500);
+                dealTimersRef.current.push(botReactTimer);
               }
             }
           }
@@ -1697,37 +1632,16 @@ export function usePistiGame({
             animateSweepToCollector(
               updatedPile,
               playerIndex,
-              isPisti || isDouble,
-              captureLabel,
+              outcome.isPistiLike,
+              outcome.captureLabel,
               () => {
                 setPlayers(prev =>
-                  prev.map((p, idx) => {
-                    if (idx !== playerIndex) return p;
-
-                    const pistiPair: PistiPair | null =
-                      isPisti || isDouble
-                        ? {
-                            bottomCard: { ...updatedPile[0], faceUp: false },
-                            topCard: { ...placedCard, faceUp: true },
-                            isDouble: Boolean(isDouble)
-                          }
-                        : null;
-
-                    return {
-                      ...p,
-                      pistiPairs: pistiPair ? [...p.pistiPairs, pistiPair] : p.pistiPairs,
-                      pistiCount: isPisti ? p.pistiCount + 1 : p.pistiCount,
-                      doublePistiCount: isDouble ? p.doublePistiCount + 1 : p.doublePistiCount,
-                      bonusPoints: p.bonusPoints || 0,
-                      collectedCards:
-                        isPisti || isDouble
-                          ? [...p.collectedCards, updatedPile[0]]
-                          : [...p.collectedCards, ...evaluation.capturedCards]
-                    };
-                  })
+                  prev.map((p, idx) =>
+                    idx === playerIndex ? applySweepToPlayer(p, updatedPile, placedCard, outcome) : p
+                  )
                 );
 
-                setCurrentTurn(curr => (curr + 1) % playersRef.current.length);
+                setCurrentTurn(curr => nextTurnIndex(curr, playersRef.current.length));
                 setTurnTimeRemaining(15);
                 setIsActionLocked(false);
               }
@@ -1744,74 +1658,21 @@ export function usePistiGame({
 
   const startOnTableCounting = useCallback(
     (finalPlayersState: Player[]) => {
-      const isFourP = finalPlayersState.length === 4;
-
-      const userSideAggregate: Player = isFourP
-        ? {
-            ...finalPlayersState[0],
-            name: `${finalPlayersState[0].name} & ${finalPlayersState[2].name}`,
-            pistiCount: finalPlayersState[0].pistiCount + finalPlayersState[2].pistiCount,
-            doublePistiCount:
-              finalPlayersState[0].doublePistiCount + finalPlayersState[2].doublePistiCount,
-            bonusPoints:
-              (finalPlayersState[0].bonusPoints || 0) + (finalPlayersState[2].bonusPoints || 0),
-            pistiPairs: [
-              ...finalPlayersState[0].pistiPairs,
-              ...finalPlayersState[2].pistiPairs
-            ],
-            collectedCards: [
-              ...finalPlayersState[0].collectedCards,
-              ...finalPlayersState[2].collectedCards
-            ]
-          }
-        : finalPlayersState[0];
-
-      const oppSideAggregate: Player = isFourP
-        ? {
-            ...finalPlayersState[1],
-            name: `${finalPlayersState[1].name} & ${finalPlayersState[3].name}`,
-            pistiCount: finalPlayersState[1].pistiCount + finalPlayersState[3].pistiCount,
-            doublePistiCount:
-              finalPlayersState[1].doublePistiCount + finalPlayersState[3].doublePistiCount,
-            bonusPoints:
-              (finalPlayersState[1].bonusPoints || 0) + (finalPlayersState[3].bonusPoints || 0),
-            pistiPairs: [
-              ...finalPlayersState[1].pistiPairs,
-              ...finalPlayersState[3].pistiPairs
-            ],
-            collectedCards: [
-              ...finalPlayersState[1].collectedCards,
-              ...finalPlayersState[3].collectedCards
-            ]
-          }
-        : finalPlayersState[1];
-
-      const rawUserCards = [
-        ...userSideAggregate.collectedCards,
-        ...(userSideAggregate.pistiPairs || []).flatMap(p => [p.bottomCard, p.topCard])
-      ];
-      const userCards = Array.from(new Map(rawUserCards.map(c => [c.id, c])).values());
-
-      const rawOppCards = [
-        ...oppSideAggregate.collectedCards,
-        ...(oppSideAggregate.pistiPairs || []).flatMap(p => [p.bottomCard, p.topCard])
-      ];
-      const oppCards = Array.from(new Map(rawOppCards.map(c => [c.id, c])).values());
-
-      const userHasMajority = userCards.length > oppCards.length;
-      const oppHasMajority = oppCards.length > userCards.length;
-
-      const uBreakdown = calculateRoundBreakdown(userSideAggregate, userHasMajority);
-      const oBreakdown = calculateRoundBreakdown(oppSideAggregate, oppHasMajority);
-
-      const newUserScore = finalPlayersState[0].score + uBreakdown.totalRoundPoints;
-      const newOppScore = finalPlayersState[1].score + oBreakdown.totalRoundPoints;
-
-      const target = settingsRef.current.targetScore;
-      const isSingleRound = target <= 25 || target === 1;
-      const gameOver =
-        isSingleRound ||
-        ((newUserScore >= target || newOppScore >= target) && newUserScore !== newOppScore);
+      const {
+        userSide: userSideAggregate,
+        oppSide: oppSideAggregate,
+        userCards,
+        oppCards,
+        userHasMajority,
+        oppHasMajority,
+        userBreakdown: uBreakdown,
+        oppBreakdown: oBreakdown,
+        newUserScore,
+        newOppScore,
+        gameOver,
+        userPistiPoints: uPistiPts,
+        oppPistiPoints: oPistiPts
+      } = scoreRound(finalPlayersState, settingsRef.current.targetScore);
 
       let matchWinner: Player | null = null;
       if (gameOver) {
@@ -1865,11 +1726,6 @@ export function usePistiGame({
           };
         })
       );
-
-      const uPistiPts =
-        userSideAggregate.pistiCount * 10 + userSideAggregate.doublePistiCount * 20;
-      const oPistiPts =
-        oppSideAggregate.pistiCount * 10 + oppSideAggregate.doublePistiCount * 20;
 
       setCountingUserCards([...userCards]);
       setCountingOppCards([...oppCards]);
@@ -2046,17 +1902,10 @@ export function usePistiGame({
 
     if (deck.length > 0) {
       const timer = window.setTimeout(() => {
-        const N = settings.playerCount;
-        const currentDeck = [...deck];
-        const absoluteHands: Card[][] = Array.from({ length: N }, () => []);
-        for (let seat = 0; seat < N; seat++) {
-          const hand: Card[] = [];
-          for (let i = 0; i < 4; i++) {
-            const c = currentDeck.pop();
-            if (c) hand.push(c);
-          }
-          absoluteHands[seat] = hand;
-        }
+        const { hands: absoluteHands, remainingDeck: currentDeck } = dealNextHands(
+          deck,
+          settings.playerCount
+        );
 
         const orientedHands = orientHandsForPerspective(
           absoluteHands,
@@ -2096,10 +1945,10 @@ export function usePistiGame({
           false,
           `SON EL (+${leftover.length} KART)`,
           () => {
-            const updatedPlayers = playersRef.current.map((p, idx) =>
-              idx === lastCollectorIndex
-                ? { ...p, collectedCards: [...p.collectedCards, ...leftover] }
-                : p
+            const updatedPlayers = awardLeftoverToCollector(
+              playersRef.current,
+              lastCollectorIndex,
+              leftover
             );
             setIsActionLocked(false);
             startOnTableCounting(updatedPlayers);

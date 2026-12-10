@@ -1,3 +1,4 @@
+import { useEscapeKey } from '../hooks/useEscapeKey';
 import React, { useState, useEffect } from 'react';
 import { X, Flame, Zap, Award, BookOpen, GraduationCap } from 'lucide-react';
 import { sound } from '../core/audio/soundEngine';
@@ -18,6 +19,8 @@ export const RulesModal: React.FC<RulesModalProps> = ({ isOpen, onClose }) => {
   const t = translations[lang];
 
   const [tab, setTab] = useState<'pisti' | 'uno'>('pisti');
+  useEscapeKey(isOpen, onClose);
+
   if (!isOpen) return null;
 
   const handleClose = () => {
@@ -26,7 +29,9 @@ export const RulesModal: React.FC<RulesModalProps> = ({ isOpen, onClose }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fadeIn select-none">
+    <div
+      role="dialog"
+      aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fadeIn select-none">
       <div className="relative w-full max-w-xl max-h-[88vh] overflow-y-auto glass-panel-glow rounded-3xl p-5 sm:p-6 text-slate-100 shadow-2xl border border-white/10">
         {/* Close Button */}
         <button

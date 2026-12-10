@@ -112,11 +112,11 @@ export function useMultiplayerRoom({ userProfile, screen, playersRef }: UseMulti
           isHost: isMultiplayerHostRef.current,
           timestamp: Date.now()
         });
-        localStorage.setItem('project_p_active_match', snapshot);
-        sessionStorage.setItem('project_p_active_match', snapshot);
+        localStorage.setItem('deckly_active_match', snapshot);
+        sessionStorage.setItem('deckly_active_match', snapshot);
       } else if (screen === 'menu') {
-        localStorage.removeItem('project_p_active_match');
-        sessionStorage.removeItem('project_p_active_match');
+        localStorage.removeItem('deckly_active_match');
+        sessionStorage.removeItem('deckly_active_match');
       }
     } catch {}
   }, [screen, isMultiplayerGame]);

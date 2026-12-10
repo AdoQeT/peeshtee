@@ -1,3 +1,5 @@
+import { auth } from '../core/firebase';
+import { useEscapeKey } from '../hooks/useEscapeKey';
 import React, { useState, useRef, useEffect } from 'react';
 import {
   UserProfile,
@@ -62,9 +64,10 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   );
   const [customTitle, setCustomTitle] = useState(profile.customTitle || '');
   const [showOwnerPrompt, setShowOwnerPrompt] = useState(false);
-  const [ownerPasscode, setOwnerPasscode] = useState('');
   const [ownerFeedback, setOwnerFeedback] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEscapeKey(isOpen, onClose);
 
   if (!isOpen) return null;
 
@@ -81,8 +84,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
 
   const handleVerifyOwner = async () => {
     sound.playClick();
-    if (!ownerPasscode.trim()) return;
-    const ok = await grantOwnerAccess(ownerPasscode);
+    const ok = await grantOwnerAccess();
     if (ok) {
       const updated = getUserProfile();
       setOwnerFeedback(`👑 Kurucu doğrulaması başarılı! Hoş geldin ${updated.name}.`);
@@ -93,7 +95,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
         setOwnerFeedback(null);
       }, 1600);
     } else {
-      setOwnerFeedback('❌ Geçersiz şifre veya imza.');
+      setOwnerFeedback(`❌ Bu hesap yönetici listesinde değil. UID: ${auth.currentUser?.uid || 'bağlantı yok'}`);
     }
   };
 
@@ -168,7 +170,9 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
+    <div
+      role="dialog"
+      aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
       <div className="relative w-full max-w-xl max-h-[92vh] flex flex-col rounded-3xl bg-slate-900 border border-slate-700/80 shadow-[0_0_50px_rgba(0,0,0,0.8)] overflow-hidden">
         {/* Header */}
         <div className="relative px-6 py-4 border-b border-slate-800 bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 flex items-center justify-between shrink-0">
@@ -336,17 +340,10 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                     </div>
                   </div>
 
-                  {/* Founder Passcode Verification prompt */}
+                  {/* Founder verification prompt (checks admins/{uid}) */}
                   {showOwnerPrompt && !isInspectingOther && (
                     <div className="mt-2.5 p-2.5 rounded-xl bg-black/60 border border-amber-500/40 flex flex-wrap items-center gap-2">
                       <KeyRound className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                      <input
-                        type="password"
-                        value={ownerPasscode}
-                        onChange={e => setOwnerPasscode(e.target.value)}
-                        placeholder="Kurucu Şifresi..."
-                        className="flex-1 min-w-[120px] px-2.5 py-1 rounded-lg bg-slate-900 border border-white/20 text-white text-xs font-mono focus:outline-none focus:border-amber-400"
-                      />
                       <button
                         type="button"
                         onClick={handleVerifyOwner}

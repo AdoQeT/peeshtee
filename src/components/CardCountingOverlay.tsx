@@ -19,7 +19,8 @@ import { CardFrontSurface, CardBackSurface } from './CardView';
 import { AvatarBadge } from './AvatarBadge';
 import { DetailedRoundScore } from '../core/rules';
 import type { TableDomRefs } from './TableSurface';
-import { RotateCcw, ArrowRight, Trophy, Home } from 'lucide-react';
+import { RotateCcw, ArrowRight, Trophy, Home, UserPlus, Check } from 'lucide-react';
+import { friendNetwork } from '../features/friends/friendNetwork';
 import { getLanguage, onLanguageChange, translations, Language } from '../utils/i18n';
 import { sound } from '../core/audio/soundEngine';
 import { motion } from '../motion/config';
@@ -394,6 +395,7 @@ export const CardCountingOverlay: React.FC<Props> = ({
   const oppPointsBoxRef = useRef<HTMLDivElement | null>(null);
 
   const [lang, setLang] = useState<Language>(getLanguage());
+  const [friendReqSent, setFriendReqSent] = useState(false);
   useEffect(() => {
     return onLanguageChange(setLang);
   }, []);
@@ -1035,15 +1037,22 @@ export const CardCountingOverlay: React.FC<Props> = ({
                     ) {
                       const pos = lastMatch.dpDelta >= 0;
                       return (
-                        <span
-                          className={`mt-1 inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-black font-mono border ${
-                            pos
-                              ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40'
-                              : 'bg-rose-500/20 text-rose-300 border-rose-400/40'
-                          }`}
-                        >
-                          {pos ? `+${lastMatch.dpDelta}` : lastMatch.dpDelta} DP
-                        </span>
+                        <div className="mt-1 flex flex-wrap items-center justify-center gap-1.5">
+                          <span
+                            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-black font-mono border ${
+                              pos
+                                ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40'
+                                : 'bg-rose-500/20 text-rose-300 border-rose-400/40'
+                            }`}
+                          >
+                            {pos ? `+${lastMatch.dpDelta}` : lastMatch.dpDelta} DP
+                          </span>
+                          {lastMatch.firstWinBonus && (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-400/20 text-amber-200 border border-amber-400/40">
+                              ★ {lang === 'en' ? 'First Win +15' : 'İlk Galibiyet +15'}
+                            </span>
+                          )}
+                        </div>
                       );
                     }
                     return null;
@@ -1098,6 +1107,41 @@ export const CardCountingOverlay: React.FC<Props> = ({
                     </button>
                   )
                 )}
+
+                {isMultiplayer && (() => {
+                  const oppName = opp?.name;
+                  if (!oppName) return null;
+                  const myProf = getUserProfile();
+                  const alreadyFriend = myProf.friends?.some(
+                    (f) => f.name.toLowerCase() === oppName.toLowerCase()
+                  );
+                  const onlineMatch = friendNetwork
+                    .getOnlinePlayers()
+                    .find((p) => p.name.toLowerCase() === oppName.toLowerCase());
+                  if (alreadyFriend || !onlineMatch?.friendCode) return null;
+                  return (
+                    <button
+                      type="button"
+                      disabled={friendReqSent}
+                      onClick={() => {
+                        sound.playClick();
+                        friendNetwork.sendFriendRequest({
+                          friendCode: onlineMatch.friendCode,
+                          name: onlineMatch.name
+                        });
+                        setFriendReqSent(true);
+                      }}
+                      className="w-full py-2 rounded-2xl text-xs font-bold bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-emerald-200 transition-colors cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-60"
+                    >
+                      {friendReqSent ? <Check className="w-3.5 h-3.5" /> : <UserPlus className="w-3.5 h-3.5" />}
+                      <span>
+                        {friendReqSent
+                          ? (lang === 'en' ? 'Friend Request Sent' : 'Arkadaşlık İsteği Gönderildi')
+                          : (lang === 'en' ? `Add ${oppName}` : `${oppName} · Arkadaş Ekle`)}
+                      </span>
+                    </button>
+                  );
+                })()}
 
                 {onExitToMenu && (
                   <button

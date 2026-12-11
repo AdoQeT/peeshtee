@@ -1,6 +1,16 @@
 import { logger } from '../../utils/logger';
 import { auth, rtdb, ref, set, get, remove, ensureFirebaseAuth, cleanForRtdb } from '../../core/firebase';
 import { deleteUser, signInAnonymously } from 'firebase/auth';
+import {
+  SeasonBadge,
+  FIRST_WIN_BONUS_DP,
+  FIRST_WIN_BONUS_XP,
+  getCurrentSeasonId,
+  getTodayDateKey,
+  canClaimFirstWinBonus,
+  computeSeasonRollover
+} from '../progression/seasonManager';
+export type { SeasonBadge };
 
 export interface AvatarPreset {
   id: string;
@@ -193,6 +203,7 @@ export interface MatchRecord {
   result: 'win' | 'loss' | 'abort';
   score: number;
   dpDelta?: number;
+  firstWinBonus?: boolean;
   opponentName: string;
   pistiCount?: number;
   doublePistiCount?: number;
@@ -289,7 +300,10 @@ export interface UserProfile {
   isOwner?: boolean; // Creator & Owner VIP badge and golden crown
   xp?: number;
   level?: number;
-  elo?: number; // Ranked ELO rating (default 1000)
+  elo?: number; // Ranked DP rating (starts at 0)
+  seasonId?: string;
+  seasonBadges?: SeasonBadge[];
+  lastFirstWinDate?: string;
   unlockedAchievements?: string[];
   matchHistory?: MatchRecord[];
   dailyTasks?: {
@@ -496,6 +510,9 @@ export function getUserProfile(): UserProfile {
           level: resetDone && typeof parsed.level === 'number' && parsed.level >= 1 ? parsed.level : 1,
           xp: resetDone && typeof parsed.xp === 'number' && parsed.xp >= 0 ? parsed.xp : 0,
           elo: resetDone && typeof parsed.elo === 'number' && parsed.elo >= 0 ? parsed.elo : 0,
+          seasonId: typeof parsed.seasonId === 'string' ? parsed.seasonId : getCurrentSeasonId(),
+          seasonBadges: Array.isArray(parsed.seasonBadges) ? parsed.seasonBadges : [],
+          lastFirstWinDate: typeof parsed.lastFirstWinDate === 'string' ? parsed.lastFirstWinDate : undefined,
           unlockedAchievements: resetDone && Array.isArray(parsed.unlockedAchievements)
             ? parsed.unlockedAchievements
             : [],
@@ -530,12 +547,19 @@ export function getUserProfile(): UserProfile {
           }
         };
 
+        const rollover = computeSeasonRollover(profile);
+        if (rollover.changed) {
+          profile.seasonId = rollover.seasonId;
+          profile.elo = rollover.elo;
+          profile.seasonBadges = rollover.seasonBadges;
+        }
+
         if (!resetDone) {
           try {
             localStorage.setItem('deckly_reset_v144', '1');
           } catch {}
           saveUserProfile(profile);
-        } else if (!parsed.friendCode) {
+        } else if (!parsed.friendCode || rollover.changed) {
           saveUserProfile(profile);
         }
 
@@ -574,6 +598,8 @@ export function getUserProfile(): UserProfile {
     level: 1,
     xp: 0,
     elo: 0,
+    seasonId: getCurrentSeasonId(),
+    seasonBadges: [],
     unlockedAchievements: [],
     matchHistory: [],
     stats: {
@@ -749,6 +775,8 @@ export async function syncProfileToFirebase(profile: UserProfile): Promise<void>
       level: clamp(profile.level, 1, 500, 1),
       xp: clamp(profile.xp, 0, 10_000_000, 0),
       elo: clamp(profile.elo, 0, 10_000, 0),
+      seasonId: profile.seasonId || getCurrentSeasonId(),
+      seasonBadges: (profile.seasonBadges || []).slice(0, 12),
       unlockedAchievements: profile.unlockedAchievements || [],
       matchHistory: (profile.matchHistory || []).slice(0, 15),
       stats: profile.stats || {},
@@ -883,16 +911,21 @@ export function recordMatchStats(
     profile.stats.recordPistiCount = matchTotalPistis;
   }
 
-  // Update DP (Deckly Points) starting from 0 with asymmetric score-diff scaling
+  // Update DP (Deckly Points) starting from 0 with asymmetric score-diff scaling + daily first-win bonus
   const currentDp = typeof profile.elo === 'number' && profile.elo >= 0 ? profile.elo : 0;
-  const rawDelta = calculateDpDelta(isWin, score, opponentScore, pistis, doublePistis, currentDp);
+  const firstWinBonus = isWin && canClaimFirstWinBonus(profile.lastFirstWinDate);
+  let rawDelta = calculateDpDelta(isWin, score, opponentScore, pistis, doublePistis, currentDp);
+  if (firstWinBonus) {
+    rawDelta = Math.min(40, rawDelta + FIRST_WIN_BONUS_DP);
+    profile.lastFirstWinDate = getTodayDateKey();
+  }
   const nextDp = Math.max(0, Math.min(10_000, currentDp + rawDelta));
   const actualDpDelta = nextDp - currentDp;
   profile.elo = nextDp;
 
   // Calculate XP gained from match performance (tuned for parabolic level curve)
   let xp = isUno ? (isWin ? 105 : 40) : (isWin ? 115 : 45);
-  xp += pistis * 20 + doublePistis * 45;
+  xp += pistis * 20 + doublePistis * 45 + (firstWinBonus ? FIRST_WIN_BONUS_XP : 0);
 
   // Add Match History Record (keep up to 30)
   const historyRecord: MatchRecord = {
@@ -901,6 +934,7 @@ export function recordMatchStats(
     result: isWin ? 'win' : 'loss',
     score,
     dpDelta: actualDpDelta,
+    ...(firstWinBonus ? { firstWinBonus: true } : {}),
     opponentName,
     pistiCount: pistis,
     doublePistiCount: doublePistis,

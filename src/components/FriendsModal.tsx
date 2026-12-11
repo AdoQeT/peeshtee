@@ -753,7 +753,7 @@ export const FriendsModal: React.FC<FriendsModalProps> = ({
                     : 'bg-slate-800 text-slate-300'
                 }`}
               >
-                RENQ
+                KROMA
               </button>
             </div>
 

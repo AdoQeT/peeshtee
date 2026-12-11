@@ -495,7 +495,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                     </span>
                   </div>
                   <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800">
-                    <span className="text-slate-400 text-[10px] block">RENQ Maçları</span>
+                    <span className="text-slate-400 text-[10px] block">KROMA Maçları</span>
                     <span className="text-sm font-black text-cyan-400 font-cyber">
                       {activeProfile.stats.unoMatchesPlayed || 0}{' '}
                       <span className="text-xs text-slate-400 font-normal">
@@ -504,7 +504,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                     </span>
                   </div>
                   <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800">
-                    <span className="text-slate-400 text-[10px] block">En Yüksek Skor (RENQ)</span>
+                    <span className="text-slate-400 text-[10px] block">En Yüksek Skor (KROMA)</span>
                     <span className="text-sm font-black text-amber-400 font-cyber">
                       {activeProfile.stats.highestUnoScore || 0}P
                     </span>
@@ -626,7 +626,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                             </span>
                           )}
                           <span className="block text-[10px] text-slate-500 uppercase">
-                            {record.gameType === 'uno' ? 'RENQ' : 'Pişti'}
+                            {record.gameType === 'uno' ? 'KROMA' : 'Pişti'}
                           </span>
                         </div>
                       </div>

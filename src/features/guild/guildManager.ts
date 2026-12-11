@@ -41,7 +41,7 @@ const GUILD_QUEST_POOL = [
   { title: 'Lonca olarak 10 maç tamamla', target: 10, rewardXp: 250 },
   { title: 'Lonca üyeleriyle 5 galibiyet al', target: 5, rewardXp: 300 },
   { title: 'Lonca toplam 500 XP kazan', target: 500, rewardXp: 280 },
-  { title: 'Lonca olarak 8 Pişti veya RENQ eli oyna', target: 8, rewardXp: 260 }
+  { title: 'Lonca olarak 8 Pişti veya KROMA eli oyna', target: 8, rewardXp: 260 }
 ];
 
 export const GUILD_EMBLEMS = ['🛡️', '⚔️', '👑', '🐉', '🔥', '🦅', '🐺', '💎'];

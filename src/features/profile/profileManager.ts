@@ -1013,7 +1013,7 @@ const DAILY_CHALLENGE_POOL: Omit<DailyTask, 'current' | 'claimed'>[] = [
   {
     id: 'task_uno_play',
     title: 'Renk Ustası',
-    description: '1 adet RENQ (UNO) maçı tamamla',
+    description: '1 adet KROMA (UNO) maçı tamamla',
     icon: '🔥',
     target: 1,
     rewardXp: 100

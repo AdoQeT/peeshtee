@@ -33,13 +33,12 @@ if (!WEBHOOK_URL) {
 }
 
 const defaultBullets = [
-  '-added +-40 DP per-write anti-cheat validation in Firebase RTDB rules',
-  '-tuned matchmaking DP windows for the 0-based DP ranking scale',
-  '-added 10-second host reconnect and table state recovery',
-  '-synced RENQ with asymmetric score-margin DP calculation'
+  '-rebranded RENQ to KROMA across all menus, lobbies, and 4 languages',
+  '-locked KROMA to 4-player tables only in solo and online matchmaking',
+  '-upgraded KROMA to Pisti weighted low-arc WAAPI card physics with power-card slams and zero-teleport handoffs'
 ].join('\n');
 
-const versionTitle = process.argv[2] || 'v1.44.2';
+const versionTitle = process.argv[2] || 'v1.45.0';
 const rawDescription = process.argv[3] || defaultBullets;
 
 const changelogDescription = rawDescription

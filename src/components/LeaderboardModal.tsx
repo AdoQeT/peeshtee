@@ -272,7 +272,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
                           {entry.wins + entry.unoWins} W
                         </div>
                         <div className="text-[10px] font-mono text-slate-400">
-                          {entry.wins} Pişti / {entry.unoWins} RENQ
+                          {entry.wins} Pişti / {entry.unoWins} KROMA
                         </div>
                       </>
                     ) : (

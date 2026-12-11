@@ -140,11 +140,11 @@ export const UnoGrandShuffleLayer: React.FC<UnoGrandShuffleLayerProps> = React.m
         />
       </div>
 
-      {/* Floating RENQ Shuffle Banner */}
+      {/* Floating KROMA Shuffle Banner */}
       <div className="absolute left-1/2 top-[28%] -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-1 z-[160]">
         <div className="px-4 py-1.5 rounded-full bg-slate-950/95 border-2 border-amber-400 text-amber-300 font-cyber text-xs font-black tracking-wider flex items-center gap-2 shadow-[0_0_24px_rgba(245,158,11,0.5)]">
           <span className="animate-spin">🔥</span>
-          <span>108 KART RENQ HARMANLANIYOR</span>
+          <span>108 KART KROMA HARMANLANIYOR</span>
         </div>
       </div>
 

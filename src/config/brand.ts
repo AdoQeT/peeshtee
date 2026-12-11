@@ -7,4 +7,4 @@
  */
 export const BRAND_NAME = 'DECKLY';
 export const BRAND_TAGLINE = 'ARCADE KART & MASA OYUNLARI';
-export const BRAND_GAMES = 'PİŞTİ & RENQ';
+export const BRAND_GAMES = 'PİŞTİ & KROMA';

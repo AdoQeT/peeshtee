@@ -28,6 +28,10 @@ tsconfig.tsbuildinfo
 .gemini
 çalışan online/
 
+# Archives
+*.rar
+*.zip
+
 # Environment variables
 .env
 .env.*

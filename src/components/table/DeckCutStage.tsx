@@ -108,7 +108,7 @@ export const DeckCutStage: React.FC<DeckCutStageProps> = ({ state, cardBack, onC
     if (r.width <= 0) return null;
     const offset = clientX - (r.left + r.width / 2);
     const cardPos = (offset / halfSpan) * 26 + 25.5;
-    return clamp(Math.round(cardPos + 0.5), 1, 51);
+    return clamp(Math.round(cardPos + 0.5), 4, 48);
   };
 
   const hoverFromClientX = (clientX: number) => {
@@ -126,7 +126,7 @@ export const DeckCutStage: React.FC<DeckCutStageProps> = ({ state, cardBack, onC
   // When somebody else is cutting, their hand wanders over the ribbon and settles on the real cut.
   useEffect(() => {
     if (step !== 'waiting_cut' || isHumanCutter) return;
-    const target = clamp(state.botCutIndex ?? 8 + Math.floor(Math.random() * 36), 1, 51);
+    const target = clamp(state.botCutIndex ?? 8 + Math.floor(Math.random() * 36), 4, 48);
     const start = clamp(target + (Math.random() < 0.5 ? -1 : 1) * (10 + Math.floor(Math.random() * 12)), 4, 48);
     const hops = [start, Math.round((start + target) / 2 + (Math.random() - 0.5) * 8), target];
     const timers: number[] = [];
@@ -134,7 +134,7 @@ export const DeckCutStage: React.FC<DeckCutStageProps> = ({ state, cardBack, onC
       timers.push(
         window.setTimeout(() => {
           sound.playCardHover();
-          setHover(clamp(h, 1, 51));
+          setHover(clamp(h, 4, 48));
         }, 350 + n * 330)
       );
     });
@@ -196,19 +196,19 @@ export const DeckCutStage: React.FC<DeckCutStageProps> = ({ state, cardBack, onC
           role={isHumanCutter ? 'slider' : undefined}
           tabIndex={isHumanCutter ? 0 : undefined}
           aria-label="Cut the deck"
-          aria-valuemin={1}
-          aria-valuemax={51}
+          aria-valuemin={4}
+          aria-valuemax={48}
           aria-valuenow={hover ?? 26}
           onKeyDown={e => {
             if (!isHumanCutter) return;
             if (e.key === 'ArrowLeft') {
               e.preventDefault();
               sound.playCardHover();
-              setHover(prev => clamp((prev ?? 26) - 1, 1, 51));
+              setHover(prev => clamp((prev ?? 26) - 1, 4, 48));
             } else if (e.key === 'ArrowRight') {
               e.preventDefault();
               sound.playCardHover();
-              setHover(prev => clamp((prev ?? 26) + 1, 1, 51));
+              setHover(prev => clamp((prev ?? 26) + 1, 4, 48));
             } else if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault();
               onCut?.(hover ?? 26);

@@ -33,12 +33,13 @@ if (!WEBHOOK_URL) {
 }
 
 const defaultBullets = [
-  '-fixed saved profile names staying as Guest when entering matches',
-  '-fixed duplicate and extra match history entries with per-match deduplication',
-  '-restored first-visit profile creation screen with subtle Continue as Guest option'
+  '-clean season reset: everyone starts at 0 DP (Deckly Points) with DP deltas on match end & history',
+  '-steeper parabolic XP leveling curve and fixed achievements & friend match history sync',
+  '-brand-new Table & Deck Studio theme picker and independent online player themes',
+  '-half-speed end-of-round counting, safe 4-48 deck cut bounds, and fixed friend invites/no auto-friend'
 ].join('\n');
 
-const versionTitle = process.argv[2] || 'v1.43.2';
+const versionTitle = process.argv[2] || 'v1.44.0';
 const rawDescription = process.argv[3] || defaultBullets;
 
 const changelogDescription = rawDescription

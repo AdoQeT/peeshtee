@@ -80,7 +80,7 @@ export async function fetchLeaderboard(
           isOwner: Boolean(p.isOwner),
           level: typeof p.level === 'number' ? p.level : 1,
           xp: typeof p.xp === 'number' ? p.xp : 0,
-          elo: typeof p.elo === 'number' ? p.elo : 1000 + (p.stats?.wins || 0) * 18,
+          elo: typeof p.elo === 'number' && p.elo >= 0 ? p.elo : 0,
           wins: p.stats?.wins || 0,
           pistiCount: p.stats?.pistiCount || 0,
           unoWins: p.stats?.unoWins || 0
@@ -140,7 +140,7 @@ function getFallbackLeaderboard(category: 'xp' | 'elo' | 'wins' | 'pistis'): Lea
         isOwner: Boolean(myProfile.isOwner),
         level: myProfile.level || 1,
         xp: myProfile.xp || 0,
-        elo: myProfile.elo || 1000,
+        elo: typeof myProfile.elo === 'number' && myProfile.elo >= 0 ? myProfile.elo : 0,
         wins: myProfile.stats?.wins || 0,
         pistiCount: myProfile.stats?.pistiCount || 0,
         unoWins: myProfile.stats?.unoWins || 0

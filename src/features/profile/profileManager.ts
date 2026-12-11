@@ -192,6 +192,7 @@ export interface MatchRecord {
   gameType: 'pisti' | 'uno';
   result: 'win' | 'loss' | 'abort';
   score: number;
+  dpDelta?: number;
   opponentName: string;
   pistiCount?: number;
   doublePistiCount?: number;
@@ -221,49 +222,49 @@ export interface RankTierInfo {
   nextTierMinElo: number | null;
 }
 
-export function getRankTierInfo(elo: number = 1000): RankTierInfo {
-  if (elo >= 1650) {
+export function getRankTierInfo(dp: number = 0): RankTierInfo {
+  if (dp >= 850) {
     return {
       tier: 'Diamond',
       nameTr: 'Elmas Ligi',
       nameEn: 'Diamond League',
       badge: '💎',
       colorClass: 'text-cyan-300 border-cyan-400/50 bg-cyan-500/15',
-      minElo: 1650,
+      minElo: 850,
       nextTierMinElo: null
     };
   }
-  if (elo >= 1450) {
+  if (dp >= 500) {
     return {
       tier: 'Platinum',
       nameTr: 'Platin Ligi',
       nameEn: 'Platinum League',
       badge: '💠',
       colorClass: 'text-teal-300 border-teal-400/50 bg-teal-500/15',
-      minElo: 1450,
-      nextTierMinElo: 1650
+      minElo: 500,
+      nextTierMinElo: 850
     };
   }
-  if (elo >= 1250) {
+  if (dp >= 250) {
     return {
       tier: 'Gold',
       nameTr: 'Altın Ligi',
       nameEn: 'Gold League',
       badge: '🥇',
       colorClass: 'text-amber-300 border-amber-400/50 bg-amber-500/15',
-      minElo: 1250,
-      nextTierMinElo: 1450
+      minElo: 250,
+      nextTierMinElo: 500
     };
   }
-  if (elo >= 1100) {
+  if (dp >= 100) {
     return {
       tier: 'Silver',
       nameTr: 'Gümüş Ligi',
       nameEn: 'Silver League',
       badge: '🥈',
       colorClass: 'text-slate-200 border-slate-300/50 bg-slate-400/15',
-      minElo: 1100,
-      nextTierMinElo: 1250
+      minElo: 100,
+      nextTierMinElo: 250
     };
   }
   return {
@@ -272,8 +273,8 @@ export function getRankTierInfo(elo: number = 1000): RankTierInfo {
     nameEn: 'Bronze League',
     badge: '🥉',
     colorClass: 'text-orange-300 border-orange-400/50 bg-orange-500/15',
-    minElo: 800,
-    nextTierMinElo: 1100
+    minElo: 0,
+    nextTierMinElo: 100
   };
 }
 
@@ -466,6 +467,7 @@ export function isGuestProfile(profile?: Pick<UserProfile, 'name' | 'isGuest'> |
 export function getUserProfile(): UserProfile {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
+    const resetDone = localStorage.getItem('deckly_reset_v144') === '1';
     if (saved) {
       const parsed = JSON.parse(saved);
       if (parsed && typeof parsed.name === 'string') {
@@ -491,15 +493,15 @@ export function getUserProfile(): UserProfile {
           incomingFriendRequests: Array.isArray(parsed.incomingFriendRequests)
             ? parsed.incomingFriendRequests
             : [],
-          level: typeof parsed.level === 'number' && parsed.level >= 1 ? parsed.level : 1,
-          xp: typeof parsed.xp === 'number' && parsed.xp >= 0 ? parsed.xp : 0,
-          elo: typeof parsed.elo === 'number' && parsed.elo >= 100 ? parsed.elo : 1000,
-          unlockedAchievements: Array.isArray(parsed.unlockedAchievements)
+          level: resetDone && typeof parsed.level === 'number' && parsed.level >= 1 ? parsed.level : 1,
+          xp: resetDone && typeof parsed.xp === 'number' && parsed.xp >= 0 ? parsed.xp : 0,
+          elo: resetDone && typeof parsed.elo === 'number' && parsed.elo >= 0 ? parsed.elo : 0,
+          unlockedAchievements: resetDone && Array.isArray(parsed.unlockedAchievements)
             ? parsed.unlockedAchievements
             : [],
-          matchHistory: Array.isArray(parsed.matchHistory) ? parsed.matchHistory : [],
-          dailyTasks: parsed.dailyTasks || undefined,
-          stats: {
+          matchHistory: resetDone && Array.isArray(parsed.matchHistory) ? parsed.matchHistory : [],
+          dailyTasks: resetDone ? parsed.dailyTasks || undefined : undefined,
+          stats: resetDone ? {
             matchesPlayed: parsed.stats?.matchesPlayed || 0,
             wins: parsed.stats?.wins || 0,
             losses: parsed.stats?.losses || 0,
@@ -512,10 +514,28 @@ export function getUserProfile(): UserProfile {
             currentStreak: parsed.stats?.currentStreak || 0,
             bestWinStreak: parsed.stats?.bestWinStreak || 0,
             recordPistiCount: parsed.stats?.recordPistiCount || 0
+          } : {
+            matchesPlayed: 0,
+            wins: 0,
+            losses: 0,
+            pistiCount: 0,
+            doublePistiCount: 0,
+            highestScore: 0,
+            unoMatchesPlayed: 0,
+            unoWins: 0,
+            highestUnoScore: 0,
+            currentStreak: 0,
+            bestWinStreak: 0,
+            recordPistiCount: 0
           }
         };
 
-        if (!parsed.friendCode) {
+        if (!resetDone) {
+          try {
+            localStorage.setItem('deckly_reset_v144', '1');
+          } catch {}
+          saveUserProfile(profile);
+        } else if (!parsed.friendCode) {
           saveUserProfile(profile);
         }
 
@@ -553,7 +573,7 @@ export function getUserProfile(): UserProfile {
     friends: [],
     level: 1,
     xp: 0,
-    elo: 1000,
+    elo: 0,
     unlockedAchievements: [],
     matchHistory: [],
     stats: {
@@ -728,8 +748,9 @@ export async function syncProfileToFirebase(profile: UserProfile): Promise<void>
       // Clamped to the ranges database.rules.json accepts; one bad value would reject the whole write.
       level: clamp(profile.level, 1, 500, 1),
       xp: clamp(profile.xp, 0, 10_000_000, 0),
-      elo: clamp(profile.elo, 800, 3000, 1000),
+      elo: clamp(profile.elo, 0, 10_000, 0),
       unlockedAchievements: profile.unlockedAchievements || [],
+      matchHistory: (profile.matchHistory || []).slice(0, 15),
       stats: profile.stats || {},
       lastOnline: Date.now()
     };
@@ -787,13 +808,19 @@ export function recordMatchStats(
   doublePistis: number,
   isUno = false,
   opponentName = 'Rakip'
-): { xpEarned: number; newLevel: number; leveledUp: boolean } {
+): { xpEarned: number; dpDelta: number; newDp: number; newLevel: number; leveledUp: boolean } {
   const profile = getUserProfile();
   const existingHistory = profile.matchHistory || [];
   const now = Date.now();
   // Deduplicate rapid double-fires (e.g., gameOver + post-match MP_MATCH_ABORTED or double callbacks)
   if (existingHistory.length > 0 && now - existingHistory[0].date < 5000) {
-    return { xpEarned: 0, newLevel: profile.level || 1, leveledUp: false };
+    return {
+      xpEarned: 0,
+      dpDelta: 0,
+      newDp: typeof profile.elo === 'number' ? profile.elo : 0,
+      newLevel: profile.level || 1,
+      leveledUp: false
+    };
   }
   if (isUno) {
     profile.stats.unoMatchesPlayed += 1;
@@ -827,14 +854,16 @@ export function recordMatchStats(
     profile.stats.recordPistiCount = matchTotalPistis;
   }
 
-  // Update ELO Rating (K-factor bounded between -22 and +26 per match)
-  const currentElo = typeof profile.elo === 'number' ? profile.elo : 1000;
-  const eloDelta = isWin ? 24 + Math.min(4, pistis + doublePistis) : -18;
-  profile.elo = Math.max(800, Math.min(3000, currentElo + eloDelta));
+  // Update DP (Deckly Points) starting from 0
+  const currentDp = typeof profile.elo === 'number' && profile.elo >= 0 ? profile.elo : 0;
+  const rawDelta = isWin ? 24 + Math.min(6, pistis * 2 + doublePistis * 4) : -15;
+  const nextDp = Math.max(0, Math.min(10_000, currentDp + rawDelta));
+  const actualDpDelta = nextDp - currentDp;
+  profile.elo = nextDp;
 
-  // Calculate XP gained from match performance
-  let xp = isUno ? (isWin ? 150 : 60) : (isWin ? 160 : 70);
-  xp += pistis * 30 + doublePistis * 60;
+  // Calculate XP gained from match performance (tuned for parabolic level curve)
+  let xp = isUno ? (isWin ? 105 : 40) : (isWin ? 115 : 45);
+  xp += pistis * 20 + doublePistis * 45;
 
   // Add Match History Record (keep up to 30)
   const historyRecord: MatchRecord = {
@@ -842,6 +871,7 @@ export function recordMatchStats(
     gameType: isUno ? 'uno' : 'pisti',
     result: isWin ? 'win' : 'loss',
     score,
+    dpDelta: actualDpDelta,
     opponentName,
     pistiCount: pistis,
     doublePistiCount: doublePistis,
@@ -867,14 +897,16 @@ export function recordMatchStats(
 
   return {
     xpEarned: xp,
+    dpDelta: actualDpDelta,
+    newDp: nextDp,
     newLevel: xpResult.newLevel,
     leveledUp: xpResult.leveledUp
   };
 }
 
 /**
- * Calculates current level and progress from total XP
- * Level curve: Level 1 requires 100 XP, Level 2 requires 200 XP, etc.
+ * Calculates current level and progress from total XP using a parabolic curve:
+ * L1->2: 200 XP, L2->3: 380 XP, L3->4: 680 XP, L4->5: 1100 XP...
  */
 export function calculateLevel(totalXp: number = 0): {
   level: number;
@@ -886,7 +918,7 @@ export function calculateLevel(totalXp: number = 0): {
   let remainingXp = Math.max(0, totalXp);
 
   while (true) {
-    const needed = level * 120; // 120, 240, 360, 480...
+    const needed = Math.round(140 + 60 * level * level);
     if (remainingXp < needed) {
       return {
         level,
@@ -900,7 +932,7 @@ export function calculateLevel(totalXp: number = 0): {
   }
 }
 
-function addXpToProfile(
+export function addXpToProfile(
   profile: UserProfile,
   amount: number
 ): { newTotalXp: number; newLevel: number; leveledUp: boolean } {

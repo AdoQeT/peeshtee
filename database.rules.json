@@ -105,6 +105,18 @@
         }
       }
     },
+    "publicRooms": {
+      "$bucket": {
+        ".read": "auth != null",
+        ".indexOn": [
+          "lastSeen"
+        ],
+        "$code": {
+          ".write": "auth != null && root.child('rooms/' + $code + '/meta/hostUid').val() === auth.uid",
+          ".validate": "newData.hasChildren(['hostUid', 'hostName', 'size', 'filled', 'createdAt', 'lastSeen']) && newData.child('hostUid').val() === auth.uid && newData.child('hostName').isString() && newData.child('hostName').val().length <= 40 && (newData.child('size').val() === 2 || newData.child('size').val() === 4) && newData.child('filled').isNumber() && newData.child('filled').val() >= 1 && newData.child('filled').val() <= 4 && newData.child('createdAt').isNumber() && newData.child('lastSeen').isNumber()"
+        }
+      }
+    },
     "admins": {
       "$uid": {
         ".read": "auth != null && $uid === auth.uid",

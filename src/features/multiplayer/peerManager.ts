@@ -57,6 +57,7 @@ export type MultiplayerEvent =
       guestLevel?: number;
       guestPeerId: string;
       isSpectator?: boolean;
+      matchmaking?: boolean;
     }
   | {
       type: 'GUEST_LEFT';
@@ -615,7 +616,8 @@ export class MultiplayerManager {
     guestCustomAvatarUrl?: string,
     guestCustomTitle?: string,
     guestLevel?: number,
-    isSpectator?: boolean
+    isSpectator?: boolean,
+    matchmaking?: boolean
   ): Promise<{ success: boolean; error?: string }> {
     this.disconnect();
     this.isHost = false;
@@ -695,7 +697,8 @@ export class MultiplayerManager {
           guestCustomTitle,
           guestLevel,
           guestPeerId: this.instanceId,
-          ...(isSpectator ? { isSpectator: true } : {})
+          ...(isSpectator ? { isSpectator: true } : {}),
+          ...(matchmaking ? { matchmaking: true } : {})
         });
       };
 

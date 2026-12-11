@@ -33,14 +33,13 @@ if (!WEBHOOK_URL) {
 }
 
 const defaultBullets = [
-  '-authentic casino pip layouts, double-headed vector court cards and heraldic card backs',
-  '-live Table & Deck Atelier in main menu plus bot mastery and 5-rule match controls',
-  '-5 compositor deck shuffle styles, magnetic drag-throw aiming and keyboard shortcuts',
-  '-grandmaster bot endgame Jack conservation, 5-rule defense and 4-language banter',
-  '-modularized table architecture and code-split modals cutting initial bundle by >45%'
+  '-serverless quick matchmaking for 2P/4P Pisti and RENQ',
+  '-auto-merge rooms, widening ELO window, and 3s match countdown',
+  '-brand-new clean Online Lobby UI with unified seat sync',
+  '-full 4-language matchmaking localization and RTDB security rules'
 ].join('\n');
 
-const versionTitle = process.argv[2] || 'v1.41.0';
+const versionTitle = process.argv[2] || 'v1.43.0';
 const rawDescription = process.argv[3] || defaultBullets;
 
 const changelogDescription = rawDescription

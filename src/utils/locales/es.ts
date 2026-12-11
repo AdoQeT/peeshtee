@@ -377,5 +377,32 @@ export const es = {
     '¡No olvides pulsar RenQ antes de quedarte con una sola carta!',
     'Usa cartas de acción cuando a tu rival le quede una sola carta.',
     'Mantén impredecible la distribución de colores de tu mano.'
-  ]
+  ],
+
+  // Matchmaking & Online Remake
+  mmFindMatch: 'Buscar partida',
+  mmSearching: 'Buscando rival…',
+  mmFound: '¡Partida encontrada!',
+  mmCancel: 'Cancelar',
+  mmPlayWithBots: 'Jugar con bots',
+  mmKeepSearching: 'Seguir buscando',
+  mmNobodyHere: 'No hay nadie buscando ahora',
+  mmStartIn: 'Empezando en {s}s…',
+  mmFillWithBots: 'Rellenar con bots',
+  mmOnlineCount: '{n} buscando',
+  mmPrivateRoom: 'Sala privada',
+  mmEnterCode: 'Código de 6 dígitos',
+  mmSpectate: 'Ver',
+  mmRoomFull: 'Sala llena, buscando otra…',
+  mmConnecting: 'Conectando…',
+  mpYou: 'Tú',
+  mpSitHere: 'Sentarse aquí',
+  mpRoomSettings: 'Ajustes de sala',
+  mpLeave: 'Salir',
+  mpWaitingHost: 'Esperando al anfitrión…',
+  mpHostLeft: 'El anfitrión abandonó la sala.',
+  mpInviteSent: '¡Invitación enviada!',
+  mmInviteFriend: 'Invitar amigo',
+  mmAddBot: 'Añadir bot',
+  mmStartMatch: 'Iniciar partida'
 };

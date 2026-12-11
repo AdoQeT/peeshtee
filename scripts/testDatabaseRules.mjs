@@ -338,3 +338,55 @@ test('database.rules.json: a stale presence record cannot be taken over from the
   assert.equal(attempt('owner'), true);
   assert.equal(attempt('attacker'), false);
 });
+
+test('database.rules.json: publicRooms/$bucket/$code allows only room host and validates size/filled', () => {
+  const pr = rulesJson.rules.publicRooms.$bucket.$code;
+  const root = makeSnapshot({
+    rooms: {
+      '123456': { meta: { hostUid: 'uid_host', active: true } }
+    }
+  });
+
+  // Host can write, non-host cannot
+  assert.equal(
+    evalRule(pr['.write'], { auth: { uid: 'uid_host' }, root, $code: '123456' }),
+    true
+  );
+  assert.equal(
+    evalRule(pr['.write'], { auth: { uid: 'uid_other' }, root, $code: '123456' }),
+    false
+  );
+
+  // Valid payload passes validation
+  const valid = makeSnapshot({
+    hostUid: 'uid_host',
+    hostName: 'Host',
+    size: 2,
+    filled: 1,
+    createdAt: 1000,
+    lastSeen: 1000
+  });
+  assert.equal(evalRule(pr['.validate'], { auth: { uid: 'uid_host' }, newData: valid }), true);
+
+  // size: 3 fails
+  const badSize = makeSnapshot({
+    hostUid: 'uid_host',
+    hostName: 'Host',
+    size: 3,
+    filled: 1,
+    createdAt: 1000,
+    lastSeen: 1000
+  });
+  assert.equal(evalRule(pr['.validate'], { auth: { uid: 'uid_host' }, newData: badSize }), false);
+
+  // filled: 0 fails
+  const badFilled = makeSnapshot({
+    hostUid: 'uid_host',
+    hostName: 'Host',
+    size: 2,
+    filled: 0,
+    createdAt: 1000,
+    lastSeen: 1000
+  });
+  assert.equal(evalRule(pr['.validate'], { auth: { uid: 'uid_host' }, newData: badFilled }), false);
+});

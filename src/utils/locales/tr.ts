@@ -377,5 +377,32 @@ export const tr = {
     'Son kartından önce RenQ demeyi unutma!',
     'Özel kartları rakibin son kartına yaklaştığında kullan.',
     'Elindeki renk dağılımını rakibe belli etme.'
-  ]
+  ],
+
+  // Matchmaking & Online Remake
+  mmFindMatch: 'Maç Bul',
+  mmSearching: 'Rakip aranıyor…',
+  mmFound: 'Maç bulundu!',
+  mmCancel: 'İptal',
+  mmPlayWithBots: 'Botlarla oyna',
+  mmKeepSearching: 'Aramaya devam et',
+  mmNobodyHere: 'Şu an kimse görünmüyor',
+  mmStartIn: '{s} saniye içinde başlıyor…',
+  mmFillWithBots: 'Botlarla doldur',
+  mmOnlineCount: '{n} kişi arıyor',
+  mmPrivateRoom: 'Özel Oda',
+  mmEnterCode: '6 haneli kod',
+  mmSpectate: 'İzle',
+  mmRoomFull: 'Oda doldu, başka oda aranıyor…',
+  mmConnecting: 'Bağlanıyor…',
+  mpYou: 'Sen',
+  mpSitHere: 'Buraya otur',
+  mpRoomSettings: 'Oda Ayarları',
+  mpLeave: 'Ayrıl',
+  mpWaitingHost: 'Kurucu bekleniyor…',
+  mpHostLeft: 'Oda kurucusu ayrıldı.',
+  mpInviteSent: 'Oda daveti gönderildi!',
+  mmInviteFriend: 'Arkadaş davet et',
+  mmAddBot: 'Bot ekle',
+  mmStartMatch: 'Maçı Başlat'
 };

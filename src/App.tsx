@@ -400,14 +400,34 @@ export default function App() {
     }).catch(() => {});
   }, []);
 
-  // Active match disconnect/crash recovery check
+  // Active match disconnect/crash recovery check (10-second seamless auto-reconnect)
   useEffect(() => {
     try {
-      const raw = localStorage.getItem('deckly_active_match');
+      const raw =
+        sessionStorage.getItem('deckly_active_match') ||
+        localStorage.getItem('deckly_active_match');
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed && parsed.roomCode && Date.now() - parsed.timestamp < 180000) {
-          setActiveMatchRecovery(parsed.roomCode);
+        const age = Date.now() - (parsed?.timestamp || 0);
+        if (parsed && parsed.roomCode && age <= 10_000) {
+          if (!parsed.isHost && parsed.screen === 'game') {
+            multiplayerManager.reconnectToRoom(parsed.roomCode).then(res => {
+              if (res.success) {
+                multiplayerManager.send({
+                  type: 'REQUEST_RESYNC',
+                  seatIndex: typeof parsed.seatIndex === 'number' ? parsed.seatIndex : 1,
+                  senderPeerId: multiplayerManager.instanceId
+                });
+              } else {
+                setActiveMatchRecovery(parsed.roomCode);
+              }
+            });
+          } else {
+            setActiveMatchRecovery(parsed.roomCode);
+          }
+        } else {
+          localStorage.removeItem('deckly_active_match');
+          sessionStorage.removeItem('deckly_active_match');
         }
       }
     } catch {}
@@ -501,6 +521,9 @@ export default function App() {
     [isMultiplayerGame, triggerEmote]
   );
 
+  const isGameOverRef = useRef(false);
+  isGameOverRef.current = Boolean(roundScores?.isGameOver);
+
   // Listen to Online Multiplayer Events (Host & Guest Synchronization)
   useMultiplayerEvents({
     userProfile,
@@ -532,6 +555,7 @@ export default function App() {
     setMatchAbortedInfo,
     setPeerReconnectingSeconds,
     isMultiplayerGameRef,
+    isGameOverRef,
     onPlayRemoteCard: (targetLocalIdx, card) => {
       handlePlayCardWithAnimation(targetLocalIdx, card, undefined, 0, true);
     },
@@ -936,6 +960,7 @@ export default function App() {
             slotsReadiness={slotsReadiness}
             onNextRound={handleNextRound}
             onRestartGame={handleRestartGame}
+            onExitToMenu={handleExitToMenu}
             onToggleReady={handleToggleReady}
             onSkipCounting={handleSkipCounting}
             onCountProgress={handleUpdateCountingProgress}

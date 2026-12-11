@@ -624,6 +624,7 @@ export default function App() {
       )
     );
     friendNetwork.announcePresence();
+    friendNetwork.rebindSocialListeners().catch(() => {});
   }, []);
 
   const handleTablePlayCard = useCallback(
@@ -1199,10 +1200,9 @@ export default function App() {
         incomingInvite={incomingInvite}
         onDismissInvite={() => setIncomingInvite(null)}
         onAcceptInvite={inv => {
-          const code = inv.roomCode.trim().toUpperCase();
-          const formatted = code.startsWith('PST-') ? code : `PST-${code}`;
+          const cleanCode = inv.roomCode.trim().replace(/\D/g, '').slice(-6);
           setIncomingInvite(null);
-          setInitialJoinCode(formatted);
+          setInitialJoinCode(cleanCode || inv.roomCode.trim());
           setIsMultiplayerOpen(true);
         }}
         devToast={devToast}

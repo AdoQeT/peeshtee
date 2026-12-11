@@ -565,12 +565,23 @@ export function usePistiGame({
     ) => {
       clearScheduledTimers();
       matchStatsRecordedRef.current = false;
-      setSettings(configuredSettings);
+      const isMp = Boolean(mpOptions?.isMultiplayer);
+      const isHost = mpOptions ? mpOptions.isHost : true;
+      // Preserve local player's personal theme, cardBack, audio & graphics when joining a host's online match
+      if (isMp && !isHost) {
+        setSettings(prev => ({
+          ...prev,
+          targetScore: configuredSettings.targetScore,
+          fiveRuleEnabled: configuredSettings.fiveRuleEnabled,
+          playerCount: configuredSettings.playerCount,
+          aiDifficulty: configuredSettings.aiDifficulty,
+        }));
+      } else {
+        setSettings(configuredSettings);
+      }
       setIsSetupOpen(false);
       setIsMultiplayerOpen(false);
 
-      const isMp = Boolean(mpOptions?.isMultiplayer);
-      const isHost = mpOptions ? mpOptions.isHost : true;
       const mySeat = mpOptions ? mpOptions.mySeatIndex : 0;
       setMyMultiplayerSeat(mySeat);
       myMultiplayerSeatRef.current = mySeat;

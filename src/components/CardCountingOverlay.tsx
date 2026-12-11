@@ -23,11 +23,12 @@ import { RotateCcw, ArrowRight, Trophy } from 'lucide-react';
 import { getLanguage, onLanguageChange, translations, Language } from '../utils/i18n';
 import { sound } from '../core/audio/soundEngine';
 import { motion } from '../motion/config';
+import { getUserProfile } from '../features/profile/profileManager';
 
-/** The end-of-round count runs this many times faster than the original pacing. */
-const COUNT_SPEEDUP = 6;
-/** The gather flight into the team decks is slower than the per-card count so it still reads. */
-const GATHER_SPEEDUP = 3.4;
+/** The end-of-round count runs at half the previous speed for clear readability. */
+const COUNT_SPEEDUP = 3;
+/** The gather flight into the team decks is scaled proportionally. */
+const GATHER_SPEEDUP = 1.7;
 
 interface RectBox {
   left: number;
@@ -1023,6 +1024,28 @@ export const CardCountingOverlay: React.FC<Props> = ({
                   <span className="text-[10px] text-amber-200/80 font-mono">
                     Hedef {targetScore} Puan Aşıldı
                   </span>
+                  {(() => {
+                    const lastMatch = getUserProfile().matchHistory?.[0];
+                    if (
+                      lastMatch &&
+                      typeof lastMatch.dpDelta === 'number' &&
+                      Date.now() - lastMatch.date < 60_000
+                    ) {
+                      const pos = lastMatch.dpDelta >= 0;
+                      return (
+                        <span
+                          className={`mt-1 inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-black font-mono border ${
+                            pos
+                              ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40'
+                              : 'bg-rose-500/20 text-rose-300 border-rose-400/40'
+                          }`}
+                        >
+                          {pos ? `+${lastMatch.dpDelta}` : lastMatch.dpDelta} DP
+                        </span>
+                      );
+                    }
+                    return null;
+                  })()}
                 </div>
 
                 {isMultiplayer ? (

@@ -106,7 +106,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
             }`}
           >
             <Trophy className="w-3.5 h-3.5" />
-            <span>{lang === 'en' ? 'Ranked ELO' : 'Dereceli Lig'}</span>
+            <span>{lang === 'en' ? 'Ranked DP' : 'Dereceli (DP)'}</span>
           </button>
 
           <button
@@ -249,7 +249,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
                           <>
                             <div className="text-xs sm:text-sm font-black font-cyber text-emerald-300 flex items-center justify-end gap-1">
                               <span>{rankInfo.badge}</span>
-                              <span>{entry.elo} LP</span>
+                              <span>{entry.elo} DP</span>
                             </div>
                             <div className="text-[10px] font-mono text-slate-400">
                               {lang === 'en' ? rankInfo.nameEn : rankInfo.nameTr}

@@ -441,6 +441,8 @@ export class FriendNetwork {
     if (!cleanTargetCode) return false;
 
     const user = await ensureFirebaseAuth().catch(() => null);
+    // Ensure sender's profile exists in RTDB so database.rules.json ownership check passes
+    await syncProfileToFirebase(profile);
 
     // Notice payload: avatarId only (no heavy dataURL)
     const invite: IncomingGameInvite = {
@@ -476,6 +478,7 @@ export class FriendNetwork {
     }
 
     const user = await ensureFirebaseAuth().catch(() => null);
+    await syncProfileToFirebase(profile);
 
     const req = {
       id: `freq-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -622,6 +625,24 @@ export class FriendNetwork {
         cb();
       } catch {}
     });
+  }
+
+  public async rebindSocialListeners() {
+    if (typeof window === 'undefined') return;
+    if (this.invitesRef) {
+      off(this.invitesRef);
+      this.invitesRef = null;
+    }
+    if (this.requestsRef) {
+      off(this.requestsRef);
+      this.requestsRef = null;
+    }
+    if (this.noticesRef) {
+      off(this.noticesRef);
+      this.noticesRef = null;
+    }
+    this.initialized = false;
+    await this.init();
   }
 
   public destroy() {

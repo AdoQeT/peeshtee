@@ -10,7 +10,9 @@ import {
   getUserProfile,
   getRankTierInfo,
   isGuestName,
-  claimUniqueFriendCode
+  claimUniqueFriendCode,
+  fetchRemoteProfile,
+  remoteProfilesCache
 } from '../features/profile/profileManager';
 import { ACHIEVEMENTS } from '../features/progression/achievements';
 import { AvatarBadge } from './AvatarBadge';
@@ -34,7 +36,38 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   onClose
 }) => {
   const isInspectingOther = Boolean(inspectedProfile && inspectedProfile.id !== profile.id);
-  const activeProfile = isInspectingOther ? inspectedProfile! : profile;
+  const [remoteInspected, setRemoteInspected] = useState<Partial<UserProfile> | null>(null);
+
+  useEffect(() => {
+    if (!isOpen || !isInspectingOther || !inspectedProfile?.friendCode) {
+      setRemoteInspected(null);
+      return;
+    }
+    const cleanCode = inspectedProfile.friendCode.trim().replace(/[^0-9A-Za-z]/g, '');
+    remoteProfilesCache.delete(cleanCode);
+    let cancelled = false;
+    fetchRemoteProfile(cleanCode).then((data) => {
+      if (!cancelled && data) setRemoteInspected(data);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, isInspectingOther, inspectedProfile?.friendCode]);
+
+  const activeProfile: UserProfile = isInspectingOther
+    ? {
+        ...inspectedProfile!,
+        ...remoteInspected,
+        stats: {
+          ...inspectedProfile!.stats,
+          ...(remoteInspected?.stats || {}),
+        },
+        matchHistory:
+          remoteInspected?.matchHistory ?? inspectedProfile!.matchHistory ?? [],
+        unlockedAchievements:
+          remoteInspected?.unlockedAchievements ?? inspectedProfile!.unlockedAchievements ?? [],
+      }
+    : profile;
 
   const [lang, setLang] = useState<Language>(getLanguage());
   useEffect(() => {
@@ -61,7 +94,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
     isInspectingOther ? activeProfile.avatarId : selectedAvatarId
   );
   const lvlInfo = calculateLevel(activeProfile.xp || 0);
-  const rankTier = getRankTierInfo(activeProfile.elo || 1000);
+  const rankTier = getRankTierInfo(activeProfile.elo ?? 0);
 
   const winRate =
     activeProfile.stats.matchesPlayed > 0
@@ -303,7 +336,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                     </span>
                     <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black border ${rankTier.colorClass}`}>
                       <span>{rankTier.badge}</span>
-                      <span>{lang === 'en' ? rankTier.nameEn : rankTier.nameTr} ({activeProfile.elo || 1000} LP)</span>
+                      <span>{lang === 'en' ? rankTier.nameEn : rankTier.nameTr} ({activeProfile.elo ?? 0} DP)</span>
                     </span>
                     <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-400/40">
                       {isInspectingOther
@@ -583,6 +616,15 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                           >
                             {record.score}P
                           </span>
+                          {typeof record.dpDelta === 'number' && (
+                            <span
+                              className={`block text-[11px] font-bold font-mono ${
+                                record.dpDelta >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                              }`}
+                            >
+                              {record.dpDelta >= 0 ? `+${record.dpDelta}` : record.dpDelta} DP
+                            </span>
+                          )}
                           <span className="block text-[10px] text-slate-500 uppercase">
                             {record.gameType === 'uno' ? 'RENQ' : 'Pişti'}
                           </span>

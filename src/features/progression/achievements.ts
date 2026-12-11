@@ -1,4 +1,4 @@
-import { UserProfile, addXp } from '../profile/profileManager';
+import { UserProfile, addXpToProfile, saveUserProfile } from '../profile/profileManager';
 import { sound } from '../../core/audio/soundEngine';
 import { logger } from '../../utils/logger';
 
@@ -136,8 +136,9 @@ export function checkAndUnlockAchievements(
   if (newlyUnlocked.length > 0) {
     profile.unlockedAchievements = Array.from(currentUnlocked);
     if (totalBonusXp > 0) {
-      addXp(totalBonusXp);
+      addXpToProfile(profile, totalBonusXp);
     }
+    saveUserProfile(profile);
     sound.playPointCardChime(3);
 
     newlyUnlocked.forEach(ach => {

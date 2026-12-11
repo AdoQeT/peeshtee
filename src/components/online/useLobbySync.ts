@@ -6,7 +6,6 @@ import {
   LobbySpectator,
 } from '../../features/multiplayer/peerManager';
 import {
-  addOrUpdateFriend,
   getAvatarPreset,
 } from '../../features/profile/profileManager';
 import { GameSettings } from '../../types/game';
@@ -233,12 +232,6 @@ export function useLobbySync({
           isHost: false,
           isAI: false,
         };
-        addOrUpdateFriend({
-          id: ev.guestPeerId,
-          name: ev.guestName,
-          avatarId: ev.guestAvatarId || 'wolf',
-          customAvatarDataUrl: ev.guestCustomAvatarUrl,
-        });
         sound.playClick();
         setSlots(current);
         broadcastLobby(current);

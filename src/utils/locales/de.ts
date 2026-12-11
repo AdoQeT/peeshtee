@@ -377,5 +377,32 @@ export const de = {
     'Vergiss nicht „RenQ!“ zu rufen, bevor du deine vorletzte Karte spielst!',
     'Setze Aktionskarten ein, wenn dein Gegner nur noch wenige Karten hat.',
     'Lass deine Gegner deine Farben auf der Hand nicht erraten.'
-  ]
+  ],
+
+  // Matchmaking & Online Remake
+  mmFindMatch: 'Match finden',
+  mmSearching: 'Gegner wird gesucht…',
+  mmFound: 'Match gefunden!',
+  mmCancel: 'Abbrechen',
+  mmPlayWithBots: 'Mit Bots spielen',
+  mmKeepSearching: 'Weiter suchen',
+  mmNobodyHere: 'Gerade ist niemand da',
+  mmStartIn: 'Startet in {s} Sek.…',
+  mmFillWithBots: 'Mit Bots auffüllen',
+  mmOnlineCount: '{n} suchen',
+  mmPrivateRoom: 'Privater Raum',
+  mmEnterCode: '6-stelliger Code',
+  mmSpectate: 'Zuschauen',
+  mmRoomFull: 'Raum ist voll, suche weiter…',
+  mmConnecting: 'Verbinden…',
+  mpYou: 'Du',
+  mpSitHere: 'Hier setzen',
+  mpRoomSettings: 'Raum-Einstellungen',
+  mpLeave: 'Verlassen',
+  mpWaitingHost: 'Warte auf Host…',
+  mpHostLeft: 'Host hat den Raum verlassen.',
+  mpInviteSent: 'Einladung gesendet!',
+  mmInviteFriend: 'Freund einladen',
+  mmAddBot: 'Bot hinzufügen',
+  mmStartMatch: 'Match starten'
 };

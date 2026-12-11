@@ -377,5 +377,32 @@ export const en = {
     "Don't forget to shout RenQ before playing your second-to-last card!",
     'Use action cards when your opponent is down to their final card.',
     "Keep your hand's color distribution unpredictable."
-  ]
+  ],
+
+  // Matchmaking & Online Remake
+  mmFindMatch: 'Find Match',
+  mmSearching: 'Finding opponent…',
+  mmFound: 'Match found!',
+  mmCancel: 'Cancel',
+  mmPlayWithBots: 'Play with bots',
+  mmKeepSearching: 'Keep searching',
+  mmNobodyHere: 'Nobody is searching right now',
+  mmStartIn: 'Starting in {s}s…',
+  mmFillWithBots: 'Fill with bots',
+  mmOnlineCount: '{n} searching',
+  mmPrivateRoom: 'Private Room',
+  mmEnterCode: '6-digit code',
+  mmSpectate: 'Spectate',
+  mmRoomFull: 'Room is full, searching another…',
+  mmConnecting: 'Connecting…',
+  mpYou: 'You',
+  mpSitHere: 'Sit here',
+  mpRoomSettings: 'Room Settings',
+  mpLeave: 'Leave',
+  mpWaitingHost: 'Waiting for host…',
+  mpHostLeft: 'Host left the room.',
+  mpInviteSent: 'Room invite sent!',
+  mmInviteFriend: 'Invite friend',
+  mmAddBot: 'Add bot',
+  mmStartMatch: 'Start Match'
 };

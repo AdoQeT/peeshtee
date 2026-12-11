@@ -33,14 +33,14 @@ if (!WEBHOOK_URL) {
 }
 
 const defaultBullets = [
-  '-renamed the game hub to Deckly',
-  '-hardened database rules and removed client-side passcodes',
-  '-rebuilt card animations with smoother deals, plays, and slam effects',
-  '-fixed phone layouts, added keyboard deck cut and Escape-to-close dialogs',
-  '-added optional TURN server support for voice chat'
+  '-new cinematic GSAP motion engine for deals, plays, sweeps and slams',
+  '-deeper card arcs, mid-air flips and wobble-free landings',
+  '-shuffle, counting, RENQ and menu transitions share one tempo',
+  '-added Reduce Motion setting',
+  '-added dev-only Motion Lab at ?motionlab=1'
 ].join('\n');
 
-const versionTitle = process.argv[2] || 'v1.36.0';
+const versionTitle = process.argv[2] || 'v1.37.0';
 const rawDescription = process.argv[3] || defaultBullets;
 
 const changelogDescription = rawDescription

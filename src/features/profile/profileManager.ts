@@ -281,6 +281,7 @@ export interface UserProfile {
   id: string;
   friendCode: string; // 6-digit unique human-readable ID (e.g. "482910")
   name: string;
+  isGuest?: boolean; // Unnamed / default guest account (excluded from Firebase profiles & leaderboard)
   avatarId: string;
   customAvatarDataUrl?: string; // Base64 uploaded custom profile picture
   customTitle?: string;
@@ -449,6 +450,18 @@ export function getAvatarPreset(avatarId: string): AvatarPreset {
   return found || PRESET_AVATARS[0];
 }
 
+export function isGuestName(name?: string | null): boolean {
+  const trimmed = (name || '').trim();
+  if (!trimmed) return true;
+  return /^(guest|misafir|oyuncu(_\d+)?|player(_\d+)?|oyuncu\s*\(sen\))$/i.test(trimmed);
+}
+
+export function isGuestProfile(profile?: Pick<UserProfile, 'name' | 'isGuest'> | null): boolean {
+  if (!profile) return true;
+  if (profile.isGuest === true) return true;
+  return isGuestName(profile.name);
+}
+
 export function getUserProfile(): UserProfile {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
@@ -466,6 +479,7 @@ export function getUserProfile(): UserProfile {
           id: parsed.id || `player-${Math.random().toString(36).substring(2, 9)}`,
           friendCode,
           name: parsed.name,
+          isGuest: typeof parsed.isGuest === 'boolean' ? parsed.isGuest : isGuestName(parsed.name),
           avatarId: parsed.avatarId || 'wolf',
           customAvatarDataUrl: parsed.customAvatarDataUrl,
           customTitle: isOwner
@@ -525,13 +539,13 @@ export function getUserProfile(): UserProfile {
     logger.warn('Profile read error:', e);
   }
 
-  // Default clean profile for normal players (assigns a random stock avatar automatically)
-  const randomSuffix = Math.floor(100 + Math.random() * 900);
+  // Default unnamed profile stays as Guest (not synced to Firebase or leaderboard until named)
   const randomPreset = PRESET_AVATARS[Math.floor(Math.random() * PRESET_AVATARS.length)] || PRESET_AVATARS[0];
   const defaultProfile: UserProfile = {
     id: `player-${Math.random().toString(36).substring(2, 9)}`,
     friendCode: generateFriendCode(),
-    name: `Oyuncu_${randomSuffix}`,
+    name: 'Guest',
+    isGuest: true,
     avatarId: randomPreset.id,
     customTitle: randomPreset.title || '🃏 Kart Ustası',
     isOwner: false,
@@ -645,6 +659,7 @@ export async function claimUniqueFriendCode(profile: UserProfile): Promise<strin
   if (!profile.friendCode) {
     profile.friendCode = generateFriendCode();
   }
+  if (isGuestProfile(profile)) return profile.friendCode;
   const user = await ensureFirebaseAuth().catch(() => null);
   if (!user) return profile.friendCode;
 
@@ -696,7 +711,7 @@ function clamp(value: number | undefined, min: number, max: number, fallback: nu
 }
 
 export async function syncProfileToFirebase(profile: UserProfile): Promise<void> {
-  if (!profile.friendCode) return;
+  if (!profile.friendCode || isGuestProfile(profile)) return;
   try {
     const user = await ensureFirebaseAuth();
     const profileRef = ref(rtdb, `profiles/${profile.friendCode}`);
@@ -750,9 +765,15 @@ export async function fetchRemoteProfile(friendCode: string): Promise<Partial<Us
 
 export function saveUserProfile(profile: UserProfile): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
-    // Asynchronously push to Firebase Realtime Database
-    syncProfileToFirebase(profile);
+    const normalized: UserProfile = {
+      ...profile,
+      isGuest: isGuestName(profile.name),
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
+    // Asynchronously push to Firebase Realtime Database only for named non-guest accounts
+    if (!normalized.isGuest) {
+      syncProfileToFirebase(normalized);
+    }
   } catch (e) {
     logger.warn('Profile save error:', e);
   }

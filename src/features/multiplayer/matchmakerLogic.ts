@@ -3,6 +3,7 @@ export type Bucket = 'pisti_2' | 'pisti_4' | 'uno_2' | 'uno_4';
 export interface PublicRoomRecord {
   code: string;
   hostUid: string;
+  hostInstanceId?: string;
   hostName: string;
   size: 2 | 4;
   filled: number;
@@ -15,6 +16,7 @@ export interface PickRoomOptions {
   now: number;
   excludeCodes: Set<string>;
   selfUid: string;
+  selfInstanceId?: string;
   myElo?: number;
   elapsedMs: number;
 }
@@ -43,7 +45,11 @@ export function pickRoom(
   const candidates = rooms.filter((r) => {
     if (!isFresh(r, opts.now)) return false;
     if (opts.excludeCodes.has(r.code)) return false;
-    if (r.hostUid === opts.selfUid) return false;
+    const isSelf =
+      r.hostInstanceId && opts.selfInstanceId
+        ? r.hostInstanceId === opts.selfInstanceId
+        : r.hostUid === opts.selfUid;
+    if (isSelf) return false;
     if (r.filled >= r.size) return false;
     if (
       Number.isFinite(win) &&

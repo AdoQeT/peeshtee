@@ -1,6 +1,6 @@
 import { rtdb, ref, get, query, orderByChild, limitToLast } from '../../core/firebase';
 import { logger } from '../../utils/logger';
-import { getUserProfile } from '../profile/profileManager';
+import { getUserProfile, isGuestName, isGuestProfile } from '../profile/profileManager';
 
 export interface LeaderboardEntry {
   rank: number;
@@ -54,11 +54,13 @@ export async function fetchLeaderboard(
         const p = raw[key];
         if (!p || typeof p.name !== 'string') return;
 
-        // Gerçek kullanıcı filtreleme: Bot ve test hesaplarını kesinlikle hariç tut
+        // Gerçek kullanıcı filtreleme: Bot, test ve isimsiz misafir hesaplarını kesinlikle hariç tut
         const lowerName = p.name.toLowerCase();
         const pid = String(p.id || key).toLowerCase();
         if (
           p.isBot ||
+          p.isGuest ||
+          isGuestName(p.name) ||
           pid.startsWith('bot-') ||
           key.startsWith('bot-') ||
           lowerName.includes('bot') ||
@@ -121,7 +123,12 @@ function sortLeaderboardEntries(
 function getFallbackLeaderboard(category: 'xp' | 'elo' | 'wins' | 'pistis'): LeaderboardEntry[] {
   // Mock bot hesapları tamamen temizlendi — sadece aktif gerçek kullanıcı varsa onu göster
   const myProfile = getUserProfile();
-  if (myProfile && myProfile.name && !myProfile.name.toLowerCase().includes('bot')) {
+  if (
+    myProfile &&
+    myProfile.name &&
+    !isGuestProfile(myProfile) &&
+    !myProfile.name.toLowerCase().includes('bot')
+  ) {
     return sortLeaderboardEntries([
       {
         rank: 1,

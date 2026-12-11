@@ -33,13 +33,13 @@ if (!WEBHOOK_URL) {
 }
 
 const defaultBullets = [
-  '-serverless quick matchmaking for 2P/4P Pisti and RENQ',
-  '-auto-merge rooms, widening ELO window, and 3s match countdown',
-  '-brand-new clean Online Lobby UI with unified seat sync',
-  '-full 4-language matchmaking localization and RTDB security rules'
+  '-fixed 2-tab matchmaking with per-instance room matching and live RTDB rules',
+  '-quick match Online Pisti now plays as a 1-hand single-round match',
+  '-unnamed accounts stay as Guest and are excluded from Firebase profiles and leaderboard',
+  '-wiped Firebase RTDB clean for a fresh start'
 ].join('\n');
 
-const versionTitle = process.argv[2] || 'v1.43.0';
+const versionTitle = process.argv[2] || 'v1.43.1';
 const rawDescription = process.argv[3] || defaultBullets;
 
 const changelogDescription = rawDescription

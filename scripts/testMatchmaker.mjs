@@ -83,3 +83,42 @@ test('shouldMergeInto is strictly one-directional even on equal createdAt', () =
   assert.equal(shouldMergeInto({ ...b, filled: 2 }, a), false);
   assert.equal(shouldMergeInto(b, { ...a, filled: 2 }), false);
 });
+
+test('pickRoom allows two tabs with same uid but different hostInstanceId to match', () => {
+  const now = 500_000;
+  const rooms = [
+    {
+      code: 'TAB001',
+      hostUid: 'same-uid',
+      hostInstanceId: 'inst_tab_1',
+      hostName: 'Tab 1',
+      size: 2,
+      filled: 1,
+      elo: 1000,
+      createdAt: 100,
+      lastSeen: now - 1_000,
+    },
+  ];
+
+  // Tab 2 (same uid, different instanceId) SHOULD pick Tab 1's room
+  const pickedByTab2 = pickRoom(rooms, {
+    now,
+    excludeCodes: new Set(),
+    selfUid: 'same-uid',
+    selfInstanceId: 'inst_tab_2',
+    myElo: 1000,
+    elapsedMs: 0,
+  });
+  assert.equal(pickedByTab2?.code, 'TAB001');
+
+  // Tab 1 (same instanceId) MUST NOT pick its own room
+  const pickedByTab1 = pickRoom(rooms, {
+    now,
+    excludeCodes: new Set(),
+    selfUid: 'same-uid',
+    selfInstanceId: 'inst_tab_1',
+    myElo: 1000,
+    elapsedMs: 0,
+  });
+  assert.equal(pickedByTab1, null);
+});

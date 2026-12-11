@@ -29,5 +29,8 @@ jobs:
       - name: Run automated test suite
         run: npm test
 
+      - name: Lint source
+        run: npm run lint
+
       - name: TypeScript check & Vite production build
         run: npm run build

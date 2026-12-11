@@ -410,18 +410,48 @@ export default function App() {
         const parsed = JSON.parse(raw);
         const age = Date.now() - (parsed?.timestamp || 0);
         if (parsed && parsed.roomCode && age <= 10_000) {
-          if (!parsed.isHost && parsed.screen === 'game') {
-            multiplayerManager.reconnectToRoom(parsed.roomCode).then(res => {
-              if (res.success) {
-                multiplayerManager.send({
-                  type: 'REQUEST_RESYNC',
-                  seatIndex: typeof parsed.seatIndex === 'number' ? parsed.seatIndex : 1,
-                  senderPeerId: multiplayerManager.instanceId
+          if (parsed.screen === 'game') {
+            if (parsed.isHost) {
+              const hostRaw = sessionStorage.getItem('deckly_host_state');
+              if (hostRaw) {
+                const hs = JSON.parse(hostRaw);
+                multiplayerManager.reconnectAsHost(parsed.roomCode).then(res => {
+                  if (res.success && Array.isArray(hs.players) && hs.players.length >= 2) {
+                    setMyMultiplayerSeat(0);
+                    myMultiplayerSeatRef.current = 0;
+                    setIsMultiplayerGame(true);
+                    setIsMultiplayerHost(true);
+                    setIsSpectator(false);
+                    if (Array.isArray(hs.slots)) {
+                      setActiveMultiplayerSlots(hs.slots);
+                      activeMultiplayerSlotsRef.current = hs.slots;
+                    }
+                    playersRef.current = hs.players;
+                    setPlayers(hs.players);
+                    tableCardsRef.current = hs.tableCards || [];
+                    setTableCards(hs.tableCards || []);
+                    if (Array.isArray(hs.deck)) setDeck(hs.deck);
+                    setScreen('game');
+                  } else {
+                    setActiveMatchRecovery(parsed.roomCode);
+                  }
                 });
               } else {
                 setActiveMatchRecovery(parsed.roomCode);
               }
-            });
+            } else {
+              multiplayerManager.reconnectToRoom(parsed.roomCode).then(res => {
+                if (res.success) {
+                  multiplayerManager.send({
+                    type: 'REQUEST_RESYNC',
+                    seatIndex: typeof parsed.seatIndex === 'number' ? parsed.seatIndex : 1,
+                    senderPeerId: multiplayerManager.instanceId
+                  });
+                } else {
+                  setActiveMatchRecovery(parsed.roomCode);
+                }
+              });
+            }
           } else {
             setActiveMatchRecovery(parsed.roomCode);
           }
@@ -439,6 +469,28 @@ export default function App() {
       setIsFriendsOpen(false);
     }
   }, [screen]);
+
+  // Persist host table snapshot in sessionStorage for 10s host reconnect
+  useEffect(() => {
+    if (screen === 'game' && isMultiplayerGame && isMultiplayerHost && players.length >= 2) {
+      try {
+        sessionStorage.setItem(
+          'deckly_host_state',
+          JSON.stringify({
+            players,
+            tableCards,
+            deck,
+            slots: activeMultiplayerSlots,
+            timestamp: Date.now()
+          })
+        );
+      } catch {}
+    } else if (screen === 'menu') {
+      try {
+        sessionStorage.removeItem('deckly_host_state');
+      } catch {}
+    }
+  }, [screen, isMultiplayerGame, isMultiplayerHost, players, tableCards, deck, activeMultiplayerSlots]);
 
   // Initialize Global Friend & Presence Network
   useEffect(() => {

@@ -34,7 +34,9 @@ export function isFresh(room: Pick<PublicRoomRecord, 'lastSeen'>, now: number): 
 export function eloWindow(elapsedMs: number): number {
   const safe = Math.max(0, elapsedMs);
   if (safe >= 20_000) return Infinity;
-  return 150 + 100 * Math.floor(safe / 5_000);
+  const step = Math.floor(safe / 5_000);
+  const windows = [80, 160, 280, 450];
+  return windows[step] ?? Infinity;
 }
 
 export function pickRoom(

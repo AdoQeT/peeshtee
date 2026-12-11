@@ -1014,10 +1014,11 @@ export const UnoGameView: React.FC<UnoGameViewProps> = ({
 
             if (isGameEnd && !isSpectator) {
               const oppName = playerIdx === 0 ? (nextPlayers[1]?.name || (isMultiplayer ? 'Online Rakip' : 'Bot')) : (nextPlayers[playerIdx]?.name || 'Bot');
+              const oppScore = playerIdx === 0 ? (nextPlayers[1]?.score || 0) : newPlayerScore;
               if (playerIdx === 0) {
-                recordMatchStats(true, Math.max(50, newPlayerScore), 0, 0, true, oppName);
+                recordMatchStats(true, Math.max(50, newPlayerScore), 0, 0, true, oppName, oppScore);
               } else {
-                recordMatchStats(false, nextPlayers[0]?.score || 0, 0, 0, true, oppName);
+                recordMatchStats(false, nextPlayers[0]?.score || 0, 0, 0, true, oppName, oppScore);
               }
             }
 

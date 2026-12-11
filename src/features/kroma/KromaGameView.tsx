@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import { ArrowLeft, Volume2, VolumeX, RotateCw, RotateCcw, Flame, Sparkles } from 'lucide-react';
+import { ArrowLeft, Volume2, VolumeX, Flame, Sparkles } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { UnoCard, UnoColor, UnoPlayer } from '../uno/unoTypes';
 import { createUnoDeck, shuffleUnoDeck, dealUnoGame } from '../uno/unoDeck';
@@ -51,9 +51,8 @@ function buildFourPlayers(
 ): UnoPlayer[] {
   const botNames = getRandomBotNames(3);
   if (isMultiplayer && mpSlots && mpSlots.length >= 2) {
-    const total = 4;
-    return Array.from({ length: total }, (_, relIdx) => {
-      const absSeat = (mySeatIndex + relIdx) % total;
+    return Array.from({ length: 4 }, (_, relIdx) => {
+      const absSeat = (mySeatIndex + relIdx) % 4;
       const slot = mpSlots.find((s) => s.seatIndex === absSeat);
       if (slot) {
         return {
@@ -105,8 +104,49 @@ function buildFourPlayers(
 function getRectCenter(el: HTMLElement | null, fallbackX: number, fallbackY: number) {
   if (!el) return { x: fallbackX, y: fallbackY };
   const r = el.getBoundingClientRect();
+  if (r.width === 0 && r.height === 0) return { x: fallbackX, y: fallbackY };
   return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
 }
+
+/** Translucent twin orbital direction arrows around the center arena */
+const OrbitalDirectionArrows: React.FC<{ direction: 1 | -1; colorHex: string }> = ({
+  direction,
+  colorHex
+}) => (
+  <svg
+    viewBox="0 0 400 400"
+    className="absolute inset-0 w-full h-full pointer-events-none opacity-30 transition-transform duration-700"
+    style={{
+      transform: direction === 1 ? 'scaleX(1)' : 'scaleX(-1)',
+      animation: 'spin 22s linear infinite'
+    }}
+    aria-hidden="true"
+  >
+    <defs>
+      <marker id="kroma-arrow" viewBox="0 0 12 12" refX="6" refY="6" markerWidth="7" markerHeight="7" orient="auto">
+        <path d="M 1 1 L 11 6 L 1 11 z" fill={colorHex} />
+      </marker>
+    </defs>
+    {/* Top-right arc */}
+    <path
+      d="M 85 95 A 155 155 0 0 1 325 110"
+      fill="none"
+      stroke={colorHex}
+      strokeWidth="5"
+      strokeLinecap="round"
+      markerEnd="url(#kroma-arrow)"
+    />
+    {/* Bottom-left arc */}
+    <path
+      d="M 315 305 A 155 155 0 0 1 75 290"
+      fill="none"
+      stroke={colorHex}
+      strokeWidth="5"
+      strokeLinecap="round"
+      markerEnd="url(#kroma-arrow)"
+    />
+  </svg>
+);
 
 export const KromaGameView: React.FC<UnoGameViewProps> = ({
   onExitToMenu,
@@ -134,7 +174,7 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
   const [isRoundOver, setIsRoundOver] = useState(false);
   const [winner, setWinner] = useState<UnoPlayer | null>(null);
   const [lastDpDelta, setLastDpDelta] = useState<number | null>(null);
-  const [isLocked, setIsLocked] = useState(false);
+  const [isLocked, setIsLocked] = useState(true);
   const [pendingWildCard, setPendingWildCard] = useState<{
     card: UnoCard;
     startPos: { x: number; y: number };
@@ -146,10 +186,8 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
   const [bubbles, setBubbles] = useState<Record<number, string>>({});
   const [turnSecondsLeft, setTurnSecondsLeft] = useState<number>(15);
   const [kromaCalled, setKromaCalled] = useState<boolean>(false);
-  const kromaCalledRef = useRef(kromaCalled);
-  kromaCalledRef.current = kromaCalled;
 
-  // Live refs for async callbacks & multiplayer
+  // Live refs
   const playersRef = useRef(players);
   playersRef.current = players;
   const drawPileRef = useRef(drawPile);
@@ -168,10 +206,12 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
   isRoundOverRef.current = isRoundOver;
   const isLockedRef = useRef(isLocked);
   isLockedRef.current = isLocked;
+  const kromaCalledRef = useRef(kromaCalled);
+  kromaCalledRef.current = kromaCalled;
   const matchRecordedRef = useRef(false);
   const timersRef = useRef<number[]>([]);
 
-  // DOM anchors for zero-teleport flights
+  // DOM anchors
   const discardElRef = useRef<HTMLDivElement | null>(null);
   const drawElRef = useRef<HTMLDivElement | null>(null);
   const userHandElRef = useRef<HTMLDivElement | null>(null);
@@ -230,15 +270,15 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
   const getSeatPos = useCallback((seatIdx: number) => {
     const cx = typeof window !== 'undefined' ? window.innerWidth / 2 : 600;
     const cy = typeof window !== 'undefined' ? window.innerHeight / 2 : 400;
-    if (seatIdx === 0) return getRectCenter(userHandElRef.current, cx, cy + 220);
+    if (seatIdx === 0) return getRectCenter(userHandElRef.current, cx, window.innerHeight - 95);
     return getRectCenter(
       seatElRefs.current[seatIdx] || null,
       seatIdx === 1 ? cx + 320 : seatIdx === 3 ? cx - 320 : cx,
-      seatIdx === 2 ? 100 : cy
+      seatIdx === 2 ? 110 : cy
     );
   }, []);
 
-  // Initialize / deal a new 4-player KROMA round
+  // True physical dealing: hands start EMPTY (0 cards), each of the 28 cards flies from draw pile -> seat and lands into hand!
   const startNewRound = useCallback(
     (customDeck?: UnoCard[]) => {
       clearAllTimers();
@@ -249,69 +289,121 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
       setPendingWildCard(null);
       setPendingPenalty(0);
       setDirection(1);
+      setKromaCalled(false);
       setFlights([]);
       setInFlightIds(new Set());
-      setIsLocked(false);
+      setIsLocked(true);
 
-      const deckToUse = customDeck && customDeck.length >= 35 ? [...customDeck] : shuffleUnoDeck(createUnoDeck());
+      const deckToUse =
+        customDeck && customDeck.length >= 35 ? [...customDeck] : shuffleUnoDeck(createUnoDeck());
       const { hands, remainingDeck, initialDiscard, initialColor } = dealUnoGame(deckToUse, 4);
 
-      const basePlayers = buildFourPlayers(getUserProfile(), isMultiplayer, mySeatIndex, mpSlots);
-      const dealtPlayers = basePlayers.map((p, relIdx) => {
-        const absIdx = isMultiplayer ? (mySeatIndex + relIdx) % 4 : relIdx;
-        const myHand = hands[absIdx] || [];
-        return {
-          ...p,
-          hand: relIdx === 0 ? sortUnoCardsByColor(myHand) : myHand,
-          hasCalledUno: false
-        };
-      });
-
-      setPlayers(dealtPlayers);
-      setDrawPile(remainingDeck);
-      setDiscardStack(initialDiscard ? [{ card: initialDiscard, rotation: -3, offsetX: 0, offsetY: 0 }] : []);
+      // Start with EMPTY hands so cards visibly arrive 1 by 1
+      const emptyPlayers = buildFourPlayers(getUserProfile(), isMultiplayer, mySeatIndex, mpSlots);
+      playersRef.current = emptyPlayers;
+      setPlayers(emptyPlayers);
+      setDrawPile(deckToUse);
+      setDiscardStack([]);
       setActiveColor(initialColor);
       setCurrentTurn(isMultiplayer ? (0 - mySeatIndex + 4) % 4 : 0);
-      sound.playCardDeal();
 
-      // Opening fast deal choreography: 3 visual waves to all 4 seats (12 crisp WAAPI flights)
-      const cx = typeof window !== 'undefined' ? window.innerWidth / 2 : 600;
-      const cy = typeof window !== 'undefined' ? window.innerHeight / 2 : 400;
-      const origin = getRectCenter(drawElRef.current, cx - 80, cy);
-      for (let w = 0; w < 3; w++) {
-        for (let s = 0; s < 4; s++) {
-          const stepIdx = w * 4 + s;
-          const sampleCard = dealtPlayers[s]?.hand[w] || initialDiscard;
-          if (!sampleCard) continue;
+      // Build ordered 28-card deal sequence (round-robin 7 rounds x 4 seats)
+      const dealQueue: Array<{ seatIdx: number; card: UnoCard }> = [];
+      for (let round = 0; round < 7; round++) {
+        for (let relSeat = 0; relSeat < 4; relSeat++) {
+          const absSeat = isMultiplayer ? (mySeatIndex + relSeat) % 4 : relSeat;
+          const card = hands[absSeat]?.[round];
+          if (card) dealQueue.push({ seatIdx: relSeat, card });
+        }
+      }
+
+      // Wait 1 frame for DOM anchors to settle, then fly cards smoothly
+      schedule(() => {
+        const cx = typeof window !== 'undefined' ? window.innerWidth / 2 : 600;
+        const cy = typeof window !== 'undefined' ? window.innerHeight / 2 : 400;
+        const origin = getRectCenter(drawElRef.current, cx - 80, cy);
+
+        dealQueue.forEach((item, idx) => {
           schedule(() => {
-            const target = getSeatPos(s);
-            const fid = `open-deal-${stepIdx}-${Date.now()}`;
+            if (idx % 2 === 0) sound.playCardDeal();
+            const target = getSeatPos(item.seatIdx);
+            const fid = `deal-${item.card.id}-${idx}`;
             setFlights((prev) => [
               ...prev,
               {
                 id: fid,
-                card: sampleCard,
+                card: item.card,
                 startX: origin.x,
                 startY: origin.y,
                 targetX: target.x,
                 targetY: target.y,
                 startRotation: -6,
-                targetRotation: s === 1 ? -90 : s === 3 ? 90 : 0,
+                targetRotation: item.seatIdx === 1 ? -90 : item.seatIdx === 3 ? 90 : 0,
                 startFaceUp: false,
-                endFaceUp: s === 0,
+                endFaceUp: item.seatIdx === 0,
                 motionType: 'deal',
-                duration: 240,
-                arcHeight: 26,
+                duration: 210,
+                arcHeight: 24,
                 onComplete: () => {
-                  setFlights((prev) => prev.filter((f) => f.id !== fid));
+                  setPlayers((curr) =>
+                    curr.map((p, sIdx) => {
+                      if (sIdx !== item.seatIdx) return p;
+                      const nextHand = [...p.hand, item.card];
+                      return {
+                        ...p,
+                        hand: sIdx === 0 ? sortUnoCardsByColor(nextHand) : nextHand
+                      };
+                    })
+                  );
+                  requestAnimationFrame(() => {
+                    setFlights((prev) => prev.filter((f) => f.id !== fid));
+                  });
                 }
               }
             ]);
-          }, stepIdx * 42);
-        }
-      }
+          }, idx * 38);
+        });
+
+        // After all 28 cards are dealt, flip the initial discard card to center & unlock play
+        const revealAt = dealQueue.length * 38 + 230;
+        schedule(() => {
+          setDrawPile(remainingDeck);
+          if (initialDiscard) {
+            const target = getRectCenter(discardElRef.current, cx + 60, cy);
+            const fid = `reveal-init-${initialDiscard.id}`;
+            sound.playCardDeal();
+            setFlights((prev) => [
+              ...prev,
+              {
+                id: fid,
+                card: initialDiscard,
+                startX: origin.x,
+                startY: origin.y,
+                targetX: target.x,
+                targetY: target.y,
+                startRotation: -6,
+                targetRotation: -3,
+                startFaceUp: false,
+                endFaceUp: true,
+                motionType: 'center_reveal',
+                duration: 260,
+                arcHeight: 34,
+                onComplete: () => {
+                  setDiscardStack([{ card: initialDiscard, rotation: -3, offsetX: 0, offsetY: 0 }]);
+                  requestAnimationFrame(() => {
+                    setFlights((prev) => prev.filter((f) => f.id !== fid));
+                    setIsLocked(false);
+                  });
+                }
+              }
+            ]);
+          } else {
+            setIsLocked(false);
+          }
+        }, revealAt);
+      }, 60);
     },
-    [clearAllTimers, isMultiplayer, mySeatIndex, mpSlots]
+    [clearAllTimers, getSeatPos, isMultiplayer, mySeatIndex, mpSlots, schedule]
   );
 
   useEffect(() => {
@@ -338,7 +430,7 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
     return taken;
   }, []);
 
-  // Zero-teleport draw animation (1 card or staggered penalty wave)
+  // Zero-teleport draw animation (1 card or +2/+4 penalty wave) — always lands dead-center on target seat/hand!
   const executeDraw = useCallback(
     (seatIdx: number, count: number, advanceTurnAfter: boolean, broadcast = false) => {
       if (isRoundOverRef.current) return;
@@ -356,18 +448,16 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
         });
       }
 
-      const startPos = getRectCenter(
-        drawElRef.current,
-        (typeof window !== 'undefined' ? window.innerWidth / 2 : 600) - 90,
-        typeof window !== 'undefined' ? window.innerHeight / 2 : 400
-      );
-      const targetPos = getSeatPos(seatIdx);
-
       drawn.forEach((card, i) => {
         schedule(() => {
           sound.playCardDeal();
+          const cx = typeof window !== 'undefined' ? window.innerWidth / 2 : 600;
+          const cy = typeof window !== 'undefined' ? window.innerHeight / 2 : 400;
+          const startPos = getRectCenter(drawElRef.current, cx - 80, cy);
+          const targetPos = getSeatPos(seatIdx);
           const animId = `draw-${card.id}-${Date.now()}-${i}`;
           const isLast = i === drawn.length - 1;
+
           setFlights((prev) => [
             ...prev,
             {
@@ -383,7 +473,7 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
               endFaceUp: seatIdx === 0,
               motionType: 'deal',
               duration: 270,
-              arcHeight: 30,
+              arcHeight: 32,
               onComplete: () => {
                 setPlayers((curr) =>
                   curr.map((p, idx) => {
@@ -458,7 +548,6 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
       const finalRot = Math.round(Math.random() * 14 - 7);
       const animId = `play-${card.id}-${Date.now()}`;
 
-      // Immediately hide from hand on the exact frame flight spawns -> ZERO teleportation
       setInFlightIds((prev) => new Set(prev).add(card.id));
 
       setFlights((prev) => [
@@ -485,7 +574,6 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
               sound.playClick();
             }
 
-            // Commit to discard stack & remove from actor's hand atomically
             setDiscardStack((prev) => [
               { card, rotation: finalRot, offsetX: 0, offsetY: 0 },
               ...prev.slice(0, 5)
@@ -515,7 +603,6 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
                 : formatCardName(card, lang)
             );
 
-            // Check round win
             if (remainingCount === 0) {
               const roundPts = updatedPlayers.reduce(
                 (sum, p, idx) => (idx === seatIdx ? sum : sum + calculateUnoHandPoints(p.hand)),
@@ -538,7 +625,15 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
                 const oppName = isUserWin ? scored[1]?.name || 'KROMA' : scored[seatIdx].name;
                 const myFinal = scored[0].score;
                 const oppFinal = isUserWin ? scored[1]?.score || 0 : scored[seatIdx].score;
-                const res = recordMatchStats(isUserWin, Math.max(myFinal, isUserWin ? 50 : 0), 0, 0, true, oppName, oppFinal);
+                const res = recordMatchStats(
+                  isUserWin,
+                  Math.max(myFinal, isUserWin ? 50 : 0),
+                  0,
+                  0,
+                  true,
+                  oppName,
+                  oppFinal
+                );
                 setLastDpDelta(res.dpDelta);
                 checkAndUnlockAchievements(getUserProfile(), { isUnoWild4: card.value === 'wild_draw4' });
               }
@@ -552,7 +647,7 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
                   if (!isRoundOverRef.current) {
                     executeDraw(0, 2, false, isMultiplayer);
                   }
-                }, 450);
+                }, 420);
               } else {
                 sound.playUnoShout();
                 showCallout('KROMA!', '#fbbf24');
@@ -562,7 +657,6 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
               setKromaCalled(false);
             }
 
-            // Apply action card effects
             let nextDir = directionRef.current;
             let step = 1;
             let nextPen = pendingPenaltyRef.current;
@@ -590,10 +684,10 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
         }
       ]);
     },
-    [getSeatPos, isMultiplayer, isSpectator, lang, mySeatIndex, showBubble, showCallout, spawnShockwave]
+    [executeDraw, getSeatPos, isMultiplayer, isSpectator, lang, mySeatIndex, schedule, showBubble, showCallout, spawnShockwave]
   );
 
-  // User clicks a card in hand
+  // User clicks a card
   const handleUserCardClick = useCallback(
     (card: UnoCard) => {
       if (isSpectator || isRoundOver || isLocked || currentTurn !== 0) return;
@@ -623,7 +717,7 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
     executeDraw(0, count, true, isMultiplayer);
   }, [currentTurn, executeDraw, isLocked, isMultiplayer, isRoundOver, isSpectator, pendingPenalty]);
 
-  // Bot turn AI loop (Solo 4P or Host-driven AI seats in Online 4P)
+  // Bot turn AI loop
   useEffect(() => {
     if (isRoundOver || isLocked) return;
     const actor = players[currentTurn];
@@ -667,7 +761,7 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
     return () => window.clearInterval(iv);
   }, [currentTurn, executeDraw, isMultiplayer, isRoundOver, isSpectator]);
 
-  // Multiplayer incoming event sync
+  // Multiplayer incoming events
   useEffect(() => {
     if (!isMultiplayer) return;
     return multiplayerManager.onEvent((ev) => {
@@ -697,7 +791,7 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
     });
   }, [executeDraw, executePlay, isMultiplayer, mySeatIndex, showBubble, startNewRound]);
 
-  // Keyboard shortcuts (1-9 play, D draw, K/U shout KROMA!)
+  // Keyboard shortcuts
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (pendingWildCard || isRoundOver || isLocked || currentTurn !== 0) return;
@@ -729,7 +823,7 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
     () => (players[0]?.hand || []).filter((c) => !inFlightIds.has(c.id)),
     [players, inFlightIds]
   );
-  const isUserTurn = currentTurn === 0 && !isRoundOver && !isSpectator;
+  const isUserTurn = currentTurn === 0 && !isRoundOver && !isSpectator && !isLocked;
 
   const handlePlayAgain = () => {
     sound.playClick();
@@ -816,7 +910,7 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
         </div>
       </header>
 
-      {/* 3 Opponent Perimeter Seats (4P Arena) */}
+      {/* 3 Opponent Perimeter Seats */}
       {players[1] && (
         <KromaSeat
           player={players[1]}
@@ -854,26 +948,17 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
         />
       )}
 
-      {/* Center Arena: Orbital Direction Ring + Draw Pile + Discard Stack */}
+      {/* Center Arena: Translucent Orbital Direction Arrows + Draw Pile + Discard Stack */}
       <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-        {/* Chromatic Orbital Direction Ring */}
         <div
-          className="relative w-[300px] h-[300px] sm:w-[370px] sm:h-[370px] rounded-full flex items-center justify-center transition-all duration-700"
+          className="relative w-[320px] h-[320px] sm:w-[400px] sm:h-[400px] rounded-full flex items-center justify-center transition-all duration-700"
           style={{
             border: `2px dashed ${theme.ringRgba}`,
             boxShadow: `inset 0 0 70px ${theme.glowRgba}, 0 0 60px ${theme.glowRgba}`
           }}
         >
-          {/* Direction icon badge */}
-          <div
-            className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-2.5 py-1 rounded-full bg-slate-950/90 border border-white/15 flex items-center gap-1 text-[10px] font-bold text-white/75 shadow-lg"
-          >
-            {direction === 1 ? (
-              <RotateCw className="w-3.5 h-3.5 text-emerald-400" />
-            ) : (
-              <RotateCcw className="w-3.5 h-3.5 text-amber-400" />
-            )}
-          </div>
+          {/* Translucent Rotating Direction Arrows */}
+          <OrbitalDirectionArrows direction={direction} colorHex={theme.hex} />
 
           {/* Stacking Penalty Badge */}
           {pendingPenalty > 0 && (
@@ -895,15 +980,15 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
           )}
 
           {/* Center Piles */}
-          <div className="flex items-center gap-6 sm:gap-10 pointer-events-auto">
+          <div className="flex items-center gap-6 sm:gap-10 pointer-events-auto z-10">
             {/* Draw Pile */}
             <div ref={drawElRef} className="relative flex flex-col items-center">
               <button
                 type="button"
-                disabled={!isUserTurn || isLocked}
+                disabled={!isUserTurn}
                 onClick={handleUserDrawClick}
                 className={`relative transition-transform duration-200 cursor-pointer disabled:cursor-default ${
-                  isUserTurn ? 'hover:scale-105 active:scale-95 ring-2 ring-white/30 rounded-xl' : 'opacity-90'
+                  isUserTurn ? 'hover:scale-105 active:scale-95 ring-2 ring-white/35 rounded-xl' : 'opacity-90'
                 }`}
               >
                 <UnoCardBack size="md" />
@@ -937,19 +1022,18 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
         </div>
       </div>
 
-      {/* Bottom User Area: Profile Chip + Fanned Tactile Hand */}
+      {/* Bottom User Area: Lifts UP on your turn, tucks DOWN slightly when waiting */}
       <div className="absolute bottom-0 inset-x-0 z-30 flex flex-col items-center pb-3 sm:pb-4 px-3">
-        {/* User status bar + KROMA! Call + Quick Emotes */}
         <div className="mb-2 flex flex-wrap items-center justify-center gap-2">
           <div
-            className={`inline-flex items-center gap-2 rounded-2xl px-3 py-1.5 backdrop-blur-md border transition-all ${
+            className={`inline-flex items-center gap-2 rounded-2xl px-3 py-1.5 backdrop-blur-md border transition-all duration-300 ${
               isUserTurn
-                ? 'bg-slate-900/90 scale-105'
-                : 'bg-slate-950/70 border-white/10 opacity-80'
+                ? 'bg-slate-900/95 scale-105'
+                : 'bg-slate-950/65 border-white/10 opacity-75'
             }`}
             style={
               isUserTurn
-                ? { borderColor: theme.hex, boxShadow: `0 0 22px ${theme.hex}55` }
+                ? { borderColor: theme.hex, boxShadow: `0 0 24px ${theme.hex}66` }
                 : undefined
             }
           >
@@ -1013,16 +1097,19 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
           </div>
         </div>
 
-        {/* Fanned Hand */}
+        {/* Fanned Hand: drops down slightly when NOT your turn, lifts up cleanly on your turn */}
         <div
           ref={userHandElRef}
-          className="relative flex items-end justify-center max-w-full overflow-x-auto px-4 pt-6 pb-1"
+          className={`relative flex items-end justify-center max-w-full overflow-x-auto px-4 pt-6 pb-1 min-h-[148px] transition-all duration-300 ease-out ${
+            isUserTurn
+              ? 'translate-y-0 opacity-100 scale-100'
+              : 'translate-y-7 sm:translate-y-9 opacity-75 scale-[0.95]'
+          }`}
         >
           <div className="flex items-end -space-x-6 sm:-space-x-5">
             {userHand.map((card, idx) => {
               const playable =
                 isUserTurn &&
-                !isLocked &&
                 Boolean(topDiscard && canPlayUnoCard(card, topDiscard, activeColor, pendingPenalty));
               const mid = (userHand.length - 1) / 2;
               const angle = Math.max(-14, Math.min(14, (idx - mid) * 2.4));
@@ -1044,7 +1131,7 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
                   className={`relative transition-all duration-200 focus:outline-none ${
                     playable
                       ? 'hover:-translate-y-7 hover:scale-105 hover:z-40 cursor-pointer'
-                      : 'opacity-55 saturate-75 cursor-default'
+                      : 'opacity-60 saturate-75 cursor-default'
                   }`}
                 >
                   <UnoCardView

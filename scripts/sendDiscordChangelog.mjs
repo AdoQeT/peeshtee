@@ -33,12 +33,12 @@ if (!WEBHOOK_URL) {
 }
 
 const defaultBullets = [
-  '-deleted dead Guild files and simplified live Firebase RTDB rules',
-  '-added Pisti/KROMA win-rate split and 15-match SVG DP trend sparkline in Profile',
-  '-added KROMA opening deal flights, online VoiceChatBar, and npm run test:e2e smoke suite'
+  '-rebuilt KROMA opening deal so hands start empty and fill card-by-card on landing',
+  '-fixed +2/+4 draw flight anchors and added translucent rotating orbital direction arrows',
+  '-added turn-focus motion: user hand tucks down while waiting, active opponent hand steps forward'
 ].join('\n');
 
-const versionTitle = process.argv[2] || 'v1.49.0';
+const versionTitle = process.argv[2] || 'v1.49.1';
 const rawDescription = process.argv[3] || defaultBullets;
 
 const changelogDescription = rawDescription

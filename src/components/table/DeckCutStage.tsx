@@ -93,17 +93,30 @@ export const DeckCutStage: React.FC<DeckCutStageProps> = ({ state, cardBack, onC
     []
   );
 
+  const isSm = typeof window !== 'undefined' && window.innerWidth >= 640;
+  const halfSpan = isSm ? 250 : 132;
+
+  /**
+   * Map a pointer x to the cut index. The 52 cards are laid out around the ribbon's centre,
+   * spanning +-halfSpan, so the mapping must use that span (not the full ribbon width) or the
+   * seam drifts away from the cursor. The result is the gap between two cards: cut = packet size.
+   */
+  const cutFromClientX = (clientX: number): number | null => {
+    const el = ribbonRef.current;
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    if (r.width <= 0) return null;
+    const offset = clientX - (r.left + r.width / 2);
+    const cardPos = (offset / halfSpan) * 26 + 25.5;
+    return clamp(Math.round(cardPos + 0.5), 1, 51);
+  };
+
   const hoverFromClientX = (clientX: number) => {
     if (rafRef.current !== null) return;
     rafRef.current = requestAnimationFrame(() => {
       rafRef.current = null;
-      const el = ribbonRef.current;
-      if (!el) return;
-      const r = el.getBoundingClientRect();
-      if (r.width <= 0) return;
-      const rel = clamp((clientX - r.left) / r.width, 0, 1);
-      const idx = clamp(Math.floor(rel * 52), 1, 51);
-      if (idx !== hoverRef.current) {
+      const idx = cutFromClientX(clientX);
+      if (idx !== null && idx !== hoverRef.current) {
         sound.playCardHover();
         setHover(idx);
       }
@@ -127,9 +140,6 @@ export const DeckCutStage: React.FC<DeckCutStageProps> = ({ state, cardBack, onC
     });
     return () => timers.forEach(window.clearTimeout);
   }, [step, isHumanCutter, state.botCutIndex]);
-
-  const isSm = typeof window !== 'undefined' && window.innerWidth >= 640;
-  const halfSpan = isSm ? 250 : 132;
 
   // ---- packets -----------------------------------------------------------------------------
   const [apart, setApart] = useState(false);
@@ -204,6 +214,12 @@ export const DeckCutStage: React.FC<DeckCutStageProps> = ({ state, cardBack, onC
               onCut?.(hover ?? 26);
             }
           }}
+          // The cards slide under the pointer while hovering, so mousedown and mouseup can land on
+          // different cards; the click then only reaches this common parent. Cut from here.
+          onClick={e => {
+            if (!isHumanCutter) return;
+            onCut?.(cutFromClientX(e.clientX) ?? hover ?? 26);
+          }}
           onPointerMove={e => isHumanCutter && hoverFromClientX(e.clientX)}
           onPointerLeave={() => isHumanCutter && setHover(null)}
           className="relative w-full h-36 sm:h-44 short:h-24 flex items-center justify-center pointer-events-auto"
@@ -214,7 +230,9 @@ export const DeckCutStage: React.FC<DeckCutStageProps> = ({ state, cardBack, onC
             <div
               className="absolute top-0 bottom-0 z-[95] flex flex-col items-center pointer-events-none"
               style={{
-                left: `calc(50% + ${((hover - 25.5) / 26) * halfSpan}px)`,
+                left: `calc(50% + ${((hover - 26) / 26) * halfSpan}px)`,
+                // The container shrinks to the badge width, so centre it on the seam itself.
+                transform: 'translateX(-50%)',
                 transition: 'left 0.12s ease-out'
               }}
             >
@@ -233,21 +251,20 @@ export const DeckCutStage: React.FC<DeckCutStageProps> = ({ state, cardBack, onC
             let sc = 1;
             let z = idx + 1;
             if (hover !== null && spread) {
-              const dist = Math.abs(idx - hover);
+              const dist = Math.abs(idx - (hover - 0.5));
               x += idx < hover ? -7 : 7;
               if (dist <= 5) {
                 const f = 1 - dist / 6;
                 y -= 22 * f;
                 sc += 0.1 * f;
                 rot += (idx < hover ? -5 : 5) * f;
-                z = 60 + (6 - dist);
+                z = 60 + Math.round(6 - dist);
               }
             }
-            const detailed = idx === 51 || (hover !== null && Math.abs(idx - hover) <= 5) || idx % 5 === 0;
+            const detailed = idx === 51 || (hover !== null && Math.abs(idx - (hover - 0.5)) <= 5) || idx % 5 === 0;
             return (
               <div
                 key={idx}
-                onClick={() => isHumanCutter && onCut?.(idx === 0 ? 1 : idx)}
                 style={{
                   position: 'absolute',
                   left: '50%',

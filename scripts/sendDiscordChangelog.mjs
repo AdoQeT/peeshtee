@@ -40,7 +40,7 @@ const defaultBullets = [
   '-modularized table architecture and code-split modals cutting initial bundle by >45%'
 ].join('\n');
 
-const versionTitle = process.argv[2] || 'v1.40.0';
+const versionTitle = process.argv[2] || 'v1.41.0';
 const rawDescription = process.argv[3] || defaultBullets;
 
 const changelogDescription = rawDescription

@@ -1,4 +1,4 @@
-# Yayın notları (v1.39.0)
+# Yayın notları (v1.41.0)
 
 ## Sırayla yapılacaklar
 1. Yeni kodu projeye kopyala. Eski dosyaların üstüne yaz; `.git` klasörün sende kalsın.

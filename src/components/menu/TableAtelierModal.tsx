@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
-import { Check, Lock, Palette, Sparkles, X } from 'lucide-react';
+import { Check, Lock, X } from 'lucide-react';
 import { Card, TableTheme, getCardBackForTheme } from '../../types/game';
-import { CardView } from '../CardView';
+import { CardView, CardBackSurface } from '../CardView';
 import { TableAtmosphere } from '../TableAtmosphere';
 import { UserProfile, calculateLevel } from '../../features/profile/profileManager';
 import { isItemLockedByLevel } from '../../features/progression/levelRewards';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { Language } from '../../utils/i18n';
 import { sound } from '../../core/audio/soundEngine';
+import { TABLE_THEMES, getThemeDef, themeNote, themeStage } from '../../config/tableThemes';
 
 interface TableAtelierModalProps {
   isOpen: boolean;
@@ -20,146 +21,33 @@ interface TableAtelierModalProps {
 }
 
 const PREVIEW_CARDS: Card[] = [
-  { id: 'atelier-back', suit: 'spades', value: 1, symbol: 'A', basePoints: 1, isSpecial: true, faceUp: false },
-  { id: 'atelier-d10', suit: 'diamonds', value: 10, symbol: '10', basePoints: 3, isSpecial: true, faceUp: true },
-  { id: 'atelier-sk', suit: 'spades', value: 13, symbol: 'K', basePoints: 0, isSpecial: false, faceUp: true }
-];
-
-const THEMES: Array<{
-  id: TableTheme;
-  name: string;
-  swatch: string;
-  stageBg: string;
-}> = [
-  {
-    id: 'traditional',
-    name: 'Zümrüt Kıraathane',
-    swatch: 'from-[#12593d] to-[#041c13] border-amber-500/60',
-    stageBg: 'bg-[radial-gradient(ellipse_at_center,_#12593d_0%,_#06291c_58%,_#02120c_100%)] border-amber-600/60'
-  },
-  {
-    id: 'luxury_gold',
-    name: 'Lüks Varak',
-    swatch: 'from-[#522013] to-[#120507] border-amber-400/75',
-    stageBg: 'bg-[radial-gradient(ellipse_at_center,_#522013_0%,_#260d13_58%,_#080204_100%)] border-amber-400/70'
-  },
-  {
-    id: 'estoril_blue',
-    name: 'Estoril Blue',
-    swatch: 'from-[#12589e] to-[#020b17] border-sky-400/75',
-    stageBg: 'bg-[radial-gradient(ellipse_at_center,_#12589e_0%,_#07284f_56%,_#01060f_100%)] border-sky-400/75'
-  },
-  {
-    id: 'alpine_white',
-    name: 'Alpine White',
-    swatch: 'from-[#64748b] to-[#12161f] border-slate-200/75',
-    stageBg: 'bg-[radial-gradient(ellipse_at_center,_#404c5c_0%,_#222a38_56%,_#0a0d12_100%)] border-slate-300/70'
-  },
-  {
-    id: 'melbourne_red',
-    name: 'Melbourne Red',
-    swatch: 'from-[#6e0d19] to-[#170305] border-red-400/75',
-    stageBg: 'bg-[radial-gradient(ellipse_at_center,_#6e0d19_0%,_#36060c_56%,_#0a0102_100%)] border-red-500/70'
-  },
-  {
-    id: 'monaco_velvet',
-    name: 'Monaco Velvet',
-    swatch: 'from-[#510b8c] to-[#10021c] border-amber-400/80',
-    stageBg: 'bg-[radial-gradient(ellipse_at_center,_#510b8c_0%,_#2e0652_56%,_#080111_100%)] border-amber-400/75'
-  },
-  {
-    id: 'sakura',
-    name: 'Sakura Spirit',
-    swatch: 'from-[#4a0e38] to-[#0f0212] border-pink-400/75',
-    stageBg: 'bg-[radial-gradient(ellipse_at_center,_#4a0e38_0%,_#220627_56%,_#09010b_100%)] border-pink-400/70'
-  },
-  {
-    id: 'neon_cyber',
-    name: 'Neon Cyber',
-    swatch: 'from-[#0e3a5c] to-[#1e0b36] border-cyan-400/80',
-    stageBg: 'bg-[radial-gradient(ellipse_at_center,_#0e3a5c_0%,_#1e0b36_56%,_#03040c_100%)] border-cyan-400/75'
-  },
-  {
-    id: 'ottoman_palace',
-    name: 'Saray İhtişamı',
-    swatch: 'from-[#5c1127] to-[#14040a] border-amber-400/80',
-    stageBg: 'bg-[radial-gradient(ellipse_at_center,_#5c1127_0%,_#2e0714_56%,_#0a0205_100%)] border-amber-400/75'
-  },
-  {
-    id: 'arctic_aurora',
-    name: 'Arctic Aurora',
-    swatch: 'from-[#0d4f4f] to-[#021019] border-emerald-300/80',
-    stageBg: 'bg-[radial-gradient(ellipse_at_center,_#0d4f4f_0%,_#07283b_56%,_#010912_100%)] border-emerald-300/75'
-  }
+  { id: 'pv-1', suit: 'diamonds', value: 10, symbol: '10', basePoints: 3, isSpecial: true, faceUp: true },
+  { id: 'pv-2', suit: 'spades', value: 12, symbol: 'Q', basePoints: 0, isSpecial: false, faceUp: true },
+  { id: 'pv-3', suit: 'hearts', value: 1, symbol: 'A', basePoints: 1, isSpecial: true, faceUp: true }
 ];
 
 const CARD_BACKS: Array<{ id: string; name: string }> = [
-  { id: 'classic_blue', name: 'Classic Blue' },
-  { id: 'estoril_sport', name: 'Estoril Sport' },
-  { id: 'alpine_platinum', name: 'Alpine Platinum' },
-  { id: 'melbourne_speed', name: 'Melbourne Speed' },
-  { id: 'monaco_royal', name: 'Monaco Royal' },
-  { id: 'sakura_blossom', name: 'Sakura Mon' },
-  { id: 'cyber_neon', name: 'Cyber Circuit' },
-  { id: 'gold_dragon', name: 'Imperial Gold' },
-  { id: 'ottoman_tughra', name: 'Payitaht Seal' },
-  { id: 'aurora_crystal', name: 'Aurora Star' },
-  { id: 'obsidian_flame', name: 'Obsidian Ember' }
+  { id: 'classic_blue', name: 'Klasik' },
+  { id: 'estoril_sport', name: 'Estoril' },
+  { id: 'alpine_platinum', name: 'Alpin' },
+  { id: 'melbourne_speed', name: 'Melbourne' },
+  { id: 'monaco_royal', name: 'Monako' },
+  { id: 'sakura_blossom', name: 'Sakura' },
+  { id: 'cyber_neon', name: 'Devre' },
+  { id: 'gold_dragon', name: 'Ejder' },
+  { id: 'ottoman_tughra', name: 'Tuğra' },
+  { id: 'aurora_crystal', name: 'Kristal' },
+  { id: 'obsidian_flame', name: 'Alev' }
 ];
 
 const COPY: Record<
   Language,
-  {
-    title: string;
-    subtitle: string;
-    tableTab: string;
-    cardTab: string;
-    pairBtn: string;
-    flipHint: string;
-    close: string;
-    done: string;
-  }
+  { title: string; backs: string; follow: string; done: string; flip: string }
 > = {
-  tr: {
-    title: 'Masa & Deste Atölyesi',
-    subtitle: 'Çuha dokusunu ve kart arkasını canlı masada dene',
-    tableTab: 'Masa Çuhaları',
-    cardTab: 'Kart Arkaları',
-    pairBtn: 'Temanın Kendi Destesini Kuşan',
-    flipHint: 'Kartlara dokunarak çevirebilirsin',
-    close: 'Atölyeyi Kapat',
-    done: 'Tamam'
-  },
-  en: {
-    title: 'Table & Deck Atelier',
-    subtitle: 'Preview and equip table baize & vector card backs live',
-    tableTab: 'Table Felts',
-    cardTab: 'Card Backs',
-    pairBtn: 'Equip Matching Card Back',
-    flipHint: 'Tap preview cards to flip',
-    close: 'Close Atelier',
-    done: 'Done'
-  },
-  de: {
-    title: 'Tisch- & Karten-Atelier',
-    subtitle: 'Tischtuch und Kartenrücken live testen und ausrüsten',
-    tableTab: 'Tischtücher',
-    cardTab: 'Kartenrücken',
-    pairBtn: 'Passenden Kartenrücken wählen',
-    flipHint: 'Karten antippen zum Umdrehen',
-    close: 'Atelier schließen',
-    done: 'Fertig'
-  },
-  es: {
-    title: 'Atelier de Mesa y Baraja',
-    subtitle: 'Prueba en vivo el paño de mesa y el dorso de cartas',
-    tableTab: 'Paños de Mesa',
-    cardTab: 'Dorsos de Carta',
-    pairBtn: 'Equipar Dorso a Juego',
-    flipHint: 'Toca las cartas para voltearlas',
-    close: 'Cerrar Atelier',
-    done: 'Listo'
-  }
+  tr: { title: 'Masa teması', backs: 'Kart arkası', follow: 'Temanın kart arkasını kullan', done: 'Tamam', flip: 'Kartlara dokun' },
+  en: { title: 'Table theme', backs: 'Card back', follow: "Use the theme's card back", done: 'Done', flip: 'Tap the cards' },
+  de: { title: 'Tischthema', backs: 'Kartenrücken', follow: 'Rücken des Themas nutzen', done: 'Fertig', flip: 'Karten antippen' },
+  es: { title: 'Tema de mesa', backs: 'Dorso', follow: 'Usar el dorso del tema', done: 'Listo', flip: 'Toca las cartas' }
 };
 
 export const TableAtelierModal: React.FC<TableAtelierModalProps> = ({
@@ -171,37 +59,33 @@ export const TableAtelierModal: React.FC<TableAtelierModalProps> = ({
   onSelectTheme,
   onClose
 }) => {
-  const [flippedIds, setFlippedIds] = useState<Record<string, boolean>>({});
   useEscapeKey(isOpen, onClose);
+  const [flipped, setFlipped] = useState<Record<string, boolean>>({});
+  // Starts on when the back in use already belongs to the table in use.
+  const [follow, setFollow] = useState(() => cardBack === getCardBackForTheme(theme));
 
   if (!isOpen) return null;
 
   const c = COPY[lang] || COPY.tr;
-  const userLevel = calculateLevel(userProfile.xp || 0).level;
+  const level = calculateLevel(userProfile.xp || 0).level;
   const isOwner = Boolean(userProfile.isOwner);
-  const activeStage = THEMES.find(item => item.id === theme) || THEMES[0];
-  const recommendedBack = getCardBackForTheme(theme);
+  const active = getThemeDef(theme);
 
-  const togglePreviewFlip = (id: string) => {
-    sound.playCardPlay();
-    setFlippedIds(prev => ({ ...prev, [id]: !prev[id] }));
-  };
+  const isBackLocked = (id: string) => isItemLockedByLevel('card_back', id, level).isLocked && !isOwner;
 
-  const closedRef = React.useRef(false);
-  React.useEffect(() => {
-    if (isOpen) closedRef.current = false;
-  }, [isOpen]);
-
-  const handleDismiss = () => {
-    if (closedRef.current) return;
-    closedRef.current = true;
+  const pickTheme = (id: TableTheme) => {
+    const lock = isItemLockedByLevel('theme', id, level);
+    if (lock.isLocked && !isOwner) return;
     sound.playClick();
-    onClose();
+    const matching = getCardBackForTheme(id);
+    onSelectTheme(id, follow && !isBackLocked(matching) ? matching : undefined);
   };
 
-  const handlePointerUpDismiss = (e: React.PointerEvent<HTMLButtonElement>) => {
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
-    window.setTimeout(handleDismiss, 0);
+  const pickBack = (id: string) => {
+    if (isBackLocked(id)) return;
+    sound.playClick();
+    setFollow(id === getCardBackForTheme(theme));
+    onSelectTheme(theme, id);
   };
 
   return (
@@ -210,191 +94,187 @@ export const TableAtelierModal: React.FC<TableAtelierModalProps> = ({
       aria-modal="true"
       aria-label={c.title}
       onClick={e => {
-        if (e.target === e.currentTarget) {
-          handleDismiss();
-        }
+        if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/80 backdrop-blur-md select-none"
+      className="fixed inset-0 z-50 flex items-stretch sm:items-center justify-center sm:p-6 bg-black/80 select-none"
     >
-      <div className="relative w-full max-w-3xl rounded-3xl bg-slate-950 border border-amber-400/30 p-5 sm:p-7 shadow-[0_25px_70px_rgba(0,0,0,0.9)] flex flex-col max-h-[92vh] overflow-y-auto">
-        {/* Header */}
-        <div className="flex items-start justify-between gap-4 pb-4 border-b border-white/10">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-amber-500/15 border border-amber-400/40 flex items-center justify-center text-amber-300 shrink-0">
-              <Palette className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-lg sm:text-xl font-black text-white tracking-tight">{c.title}</h3>
-              <p className="text-xs text-slate-400 mt-0.5">{c.subtitle}</p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={handleDismiss}
-            onPointerUp={handlePointerUpDismiss}
-            aria-label={c.close}
-            title={c.close}
-            className="p-2 rounded-full bg-white/[0.06] hover:bg-white/[0.12] text-slate-300 hover:text-white transition-colors cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* Live Miniature Illuminated Baize Stage */}
-        <div
-          className={`relative my-4 h-44 sm:h-52 w-full rounded-2xl border-2 overflow-hidden flex flex-col items-center justify-center shadow-[inset_0_0_60px_rgba(0,0,0,0.75)] transition-colors duration-300 ${activeStage.stageBg}`}
+      <div className="relative w-full max-w-6xl max-h-full sm:max-h-[92vh] flex flex-col md:flex-row overflow-hidden sm:rounded-2xl bg-[#0b0d11] border-0 sm:border border-white/10 shadow-2xl">
+        <button
+          type="button"
+          onClick={() => {
+            sound.playClick();
+            onClose();
+          }}
+          aria-label={c.done}
+          className="absolute top-3 right-3 z-20 w-9 h-9 flex items-center justify-center rounded-full bg-black/50 text-slate-200 hover:bg-black/70 cursor-pointer"
         >
-          <TableAtmosphere theme={theme} />
+          <X className="w-4 h-4" />
+        </button>
 
-          <div className="relative z-10 flex items-center justify-center gap-4 sm:gap-7">
-            {PREVIEW_CARDS.map((baseCard, idx) => {
-              const isFlipped = Boolean(flippedIds[baseCard.id]);
-              const card: Card = {
-                ...baseCard,
-                faceUp: isFlipped ? !baseCard.faceUp : baseCard.faceUp
-              };
-              const tilt = (idx - 1) * 7;
-              return (
-                <div
-                  key={baseCard.id}
-                  onClick={() => togglePreviewFlip(baseCard.id)}
-                  className="cursor-pointer transition-transform duration-200 hover:-translate-y-1.5 active:scale-95"
-                >
-                  <CardView
-                    card={card}
-                    isPlayable={false}
-                    isOpponent={!card.faceUp}
-                    tiltAngle={tilt}
-                    cardBack={cardBack}
-                    theme={theme}
-                    size="md"
-                  />
-                </div>
-              );
-            })}
+        {/* Stage: the chosen table, drawn like the real one */}
+        <div className="relative md:w-[42%] short:md:w-[32%] shrink-0 h-56 sm:h-72 md:h-auto md:min-h-[520px] p-4 sm:p-6 flex flex-col">
+          <div
+            className="relative flex-1 rounded-[28px] overflow-hidden border-[5px] transition-colors duration-300"
+            style={{
+              background: themeStage(active),
+              borderColor: active.rail,
+              boxShadow: `inset 0 0 70px rgba(0,0,0,0.6), 0 0 0 1px rgba(0,0,0,0.6), 0 18px 40px rgba(0,0,0,0.55)`
+            }}
+          >
+            <TableAtmosphere theme={theme} />
+            <div className="absolute inset-0 flex items-center justify-center">
+              <div className="flex items-center justify-center -space-x-6">
+                {PREVIEW_CARDS.map((base, i) => {
+                  const isFlipped = Boolean(flipped[base.id]);
+                  const card: Card = { ...base, faceUp: isFlipped ? !base.faceUp : base.faceUp };
+                  return (
+                    <button
+                      key={base.id}
+                      type="button"
+                      onClick={() => {
+                        sound.playCardPlay();
+                        setFlipped(prev => ({ ...prev, [base.id]: !prev[base.id] }));
+                      }}
+                      className="cursor-pointer transition-transform duration-200 hover:-translate-y-2"
+                      style={{ transform: `rotate(${(i - 1) * 10}deg) translateY(${Math.abs(i - 1) * 6}px)` }}
+                      aria-label={base.symbol}
+                    >
+                      <CardView card={card} isOpponent={!card.faceUp} cardBack={cardBack} theme={theme} size="md" />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
-
-          <span className="relative z-10 mt-2.5 text-[10px] font-medium text-white/60 tracking-wide">
-            {c.flipHint}
-          </span>
+          <div className="mt-4 flex items-end justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-xl font-bold text-white leading-tight truncate">{active.name}</div>
+              <div className="text-sm text-slate-400 truncate">{themeNote(active, lang)}</div>
+            </div>
+            <span className="hidden sm:block text-[11px] text-slate-500 shrink-0">{c.flip}</span>
+          </div>
         </div>
 
-        {/* Table Felt Swatches */}
-        <div className="mb-4">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-300">
-              {c.tableTab}
-            </span>
-            {cardBack !== recommendedBack &&
-              (!isItemLockedByLevel('card_back', recommendedBack, userLevel).isLocked || isOwner) && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    sound.playClick();
-                    onSelectTheme(theme, recommendedBack);
-                  }}
-                  className="text-[11px] font-semibold text-amber-300 hover:text-amber-200 flex items-center gap-1 cursor-pointer"
-                >
-                  <Sparkles className="w-3 h-3" />
-                  <span>{c.pairBtn}</span>
-                </button>
-              )}
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-            {THEMES.map(item => {
-              const lockInfo = isItemLockedByLevel('theme', item.id, userLevel);
-              const locked = lockInfo.isLocked && !isOwner;
-              const active = theme === item.id;
+        {/* Choices */}
+        <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 md:pl-2">
+          <h3 className="text-sm font-semibold text-slate-300 mb-3">{c.title}</h3>
+          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 short:grid-cols-3 gap-3">
+            {TABLE_THEMES.map(item => {
+              const lock = isItemLockedByLevel('theme', item.id, level);
+              const locked = lock.isLocked && !isOwner;
+              const isActive = theme === item.id;
               return (
                 <button
                   key={item.id}
                   type="button"
                   disabled={locked}
-                  onClick={() => {
-                    if (locked) return;
-                    sound.playClick();
-                    onSelectTheme(item.id);
-                  }}
-                  className={`relative px-2.5 py-2 rounded-xl border text-left transition-all flex items-center gap-2 ${
-                    locked
-                      ? 'opacity-45 cursor-not-allowed bg-slate-900/50 border-white/10'
-                      : active
-                      ? 'bg-amber-500/15 border-amber-400 text-white shadow-[0_0_15px_rgba(245,158,11,0.2)] cursor-pointer'
-                      : 'bg-slate-900/80 hover:bg-slate-900 border-white/10 hover:border-white/25 text-slate-200 cursor-pointer'
-                  }`}
+                  onClick={() => pickTheme(item.id)}
+                  aria-pressed={isActive}
+                  className={`group text-left rounded-xl p-1.5 transition-colors ${
+                    locked ? 'opacity-45 cursor-not-allowed' : 'cursor-pointer hover:bg-white/5'
+                  } ${isActive ? 'bg-white/[0.07]' : ''}`}
                 >
                   <span
-                    className={`w-5 h-5 rounded-full bg-gradient-to-br border shrink-0 ${item.swatch}`}
-                  />
-                  <span className="text-[11px] font-bold truncate flex-1">{item.name}</span>
-                  {locked ? (
-                    <span className="text-[9px] font-mono text-amber-300 flex items-center gap-0.5 shrink-0">
-                      <Lock className="w-2.5 h-2.5" />
-                      {lockInfo.requiredLevel}
+                    className="relative block aspect-[16/10] rounded-xl overflow-hidden border-[3px]"
+                    style={{
+                      background: themeStage(item),
+                      borderColor: isActive ? '#ffffff' : item.rail,
+                      boxShadow: 'inset 0 0 28px rgba(0,0,0,0.55)'
+                    }}
+                  >
+                    <span
+                      className="absolute left-1/2 bottom-2 -translate-x-1/2 w-7 h-10 rounded-[5px] overflow-hidden shadow-lg ring-1 ring-black/40"
+                      style={{ transform: 'translateX(-50%) rotate(-6deg)' }}
+                    >
+                      <CardBackSurface cardBack={item.cardBack} />
                     </span>
-                  ) : active ? (
-                    <Check className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                  ) : null}
+                    <span
+                      className="absolute left-[calc(50%+12px)] bottom-2 w-7 h-10 rounded-[5px] bg-[#f6f3ea] shadow-lg ring-1 ring-black/40 flex items-start justify-start p-[3px] text-[9px] font-black leading-none"
+                      style={{ transform: 'rotate(7deg)', color: '#b3202a' }}
+                    >
+                      A
+                    </span>
+                    {isActive && (
+                      <span className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-white text-slate-950 flex items-center justify-center">
+                        <Check className="w-3 h-3" strokeWidth={3} />
+                      </span>
+                    )}
+                    {locked && (
+                      <span className="absolute inset-0 bg-black/45 flex items-center justify-center gap-1 text-xs text-white tabular-nums">
+                        <Lock className="w-3.5 h-3.5" />
+                        {lock.requiredLevel}
+                      </span>
+                    )}
+                  </span>
+                  <span className="block mt-1.5 px-0.5 text-[13px] font-semibold text-white truncate">{item.name}</span>
                 </button>
               );
             })}
           </div>
-        </div>
 
-        {/* Card Back Swatches */}
-        <div className="mb-5">
-          <span className="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-2">
-            {c.cardTab}
-          </span>
-          <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-            {CARD_BACKS.map(cb => {
-              const lockInfo = isItemLockedByLevel('card_back', cb.id, userLevel);
-              const locked = lockInfo.isLocked && !isOwner;
-              const active = cardBack === cb.id;
-              return (
-                <button
-                  key={cb.id}
-                  type="button"
-                  disabled={locked}
-                  onClick={() => {
-                    if (locked) return;
+          <div className="mt-7">
+            <div className="flex items-center justify-between gap-3 mb-3">
+              <h3 className="text-sm font-semibold text-slate-300">{c.backs}</h3>
+              <label className="flex items-center gap-2 text-xs text-slate-400 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={follow}
+                  onChange={e => {
                     sound.playClick();
-                    onSelectTheme(theme, cb.id);
+                    setFollow(e.target.checked);
+                    const matching = getCardBackForTheme(theme);
+                    if (e.target.checked && !isBackLocked(matching)) onSelectTheme(theme, matching);
                   }}
-                  className={`px-2.5 py-2 rounded-xl border text-left transition-all flex items-center justify-between gap-1.5 ${
-                    locked
-                      ? 'opacity-45 cursor-not-allowed bg-slate-900/50 border-white/10'
-                      : active
-                      ? 'bg-amber-500/15 border-amber-400 text-white shadow-[0_0_14px_rgba(245,158,11,0.2)] cursor-pointer'
-                      : 'bg-slate-900/80 hover:bg-slate-900 border-white/10 hover:border-white/25 text-slate-300 cursor-pointer'
-                  }`}
-                >
-                  <span className="text-[11px] font-semibold truncate">{cb.name}</span>
-                  {locked ? (
-                    <span className="text-[9px] font-mono text-amber-300 flex items-center gap-0.5 shrink-0">
-                      <Lock className="w-2.5 h-2.5" />
-                      {lockInfo.requiredLevel}
+                  className="accent-amber-300 w-3.5 h-3.5"
+                />
+                {c.follow}
+              </label>
+            </div>
+            <div className="grid grid-cols-4 sm:grid-cols-6 gap-x-2 gap-y-3">
+              {CARD_BACKS.map(cb => {
+                const locked = isBackLocked(cb.id);
+                const isActive = cardBack === cb.id;
+                const lock = isItemLockedByLevel('card_back', cb.id, level);
+                return (
+                  <button
+                    key={cb.id}
+                    type="button"
+                    disabled={locked}
+                    onClick={() => pickBack(cb.id)}
+                    aria-pressed={isActive}
+                    className={`flex flex-col items-center gap-1.5 ${
+                      locked ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
+                    }`}
+                  >
+                    <span
+                      className={`block w-12 h-[70px] rounded-md overflow-hidden transition-shadow ${
+                        isActive ? 'ring-2 ring-white ring-offset-2 ring-offset-[#0b0d11]' : 'ring-1 ring-white/10'
+                      }`}
+                    >
+                      <CardBackSurface cardBack={cb.id} />
                     </span>
-                  ) : active ? (
-                    <Check className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                  ) : null}
-                </button>
-              );
-            })}
+                    <span className="text-[10px] text-slate-400 tabular-nums">
+                      {locked ? `Lv ${lock.requiredLevel}` : cb.name}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
 
-        {/* Footer */}
-        <div className="pt-3 border-t border-white/10 flex items-center justify-end">
-          <button
-            type="button"
-            onClick={handleDismiss}
-            onPointerUp={handlePointerUpDismiss}
-            className="px-6 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs tracking-wider uppercase transition-colors cursor-pointer"
-          >
-            {c.done}
-          </button>
+          <div className="mt-8 flex justify-end">
+            <button
+              type="button"
+              onClick={() => {
+                sound.playClick();
+                onClose();
+              }}
+              className="px-6 py-2.5 rounded-lg text-sm font-bold text-slate-950 cursor-pointer"
+              style={{ background: active.accent }}
+            >
+              {c.done}
+            </button>
+          </div>
         </div>
       </div>
     </div>

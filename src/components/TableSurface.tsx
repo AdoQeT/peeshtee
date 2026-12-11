@@ -184,9 +184,9 @@ function getThemeBg(theme: TableTheme): string {
     case 'monaco_velvet':
       return 'bg-[#10021c] bg-[radial-gradient(ellipse_at_center,_#510b8c_0%,_#2e0652_52%,_#080111_100%)] border-amber-400/75 shadow-[inset_0_0_150px_rgba(245,158,11,0.34),0_0_45px_rgba(168,85,247,0.25),0_25px_70px_rgba(0,0,0,0.98)]';
     case 'luxury_gold':
-      return 'bg-[#120507] bg-[radial-gradient(ellipse_at_center,_#522013_0%,_#260d13_55%,_#060203_100%)] border-amber-400/75 shadow-[inset_0_0_150px_rgba(245,158,11,0.3),0_0_40px_rgba(245,158,11,0.22),0_25px_70px_rgba(0,0,0,0.95)]';
+      return 'bg-[#0a0703] bg-[radial-gradient(ellipse_at_center,_#2b2110_0%,_#140e06_55%,_#050302_100%)] border-amber-400/75 shadow-[inset_0_0_150px_rgba(245,158,11,0.3),0_0_40px_rgba(245,158,11,0.22),0_25px_70px_rgba(0,0,0,0.95)]';
     case 'neon_cyber':
-      return 'bg-[#040714] bg-[radial-gradient(ellipse_at_center,_#0e3a5c_0%,_#1e0b36_52%,_#03040c_100%)] border-cyan-400/75 shadow-[inset_0_0_150px_rgba(34,211,238,0.35),0_0_45px_rgba(217,70,239,0.24),0_25px_70px_rgba(0,0,0,0.98)]';
+      return 'bg-[#040714] bg-[radial-gradient(ellipse_at_center,_#1d1048_0%,_#0d0726_52%,_#02020a_100%)] border-cyan-400/75 shadow-[inset_0_0_150px_rgba(34,211,238,0.35),0_0_45px_rgba(217,70,239,0.24),0_25px_70px_rgba(0,0,0,0.98)]';
     case 'ottoman_palace':
       return 'bg-[#14040a] bg-[radial-gradient(ellipse_at_center,_#5c1127_0%,_#2e0714_52%,_#0a0205_100%)] border-amber-400/75 shadow-[inset_0_0_150px_rgba(245,158,11,0.32),0_0_40px_rgba(45,212,191,0.2),0_25px_70px_rgba(0,0,0,0.96)]';
     case 'arctic_aurora':
@@ -611,7 +611,9 @@ export const TableSurface: React.FC<TableSurfaceProps> = React.memo(
                       : 'translateX(0px)',
                   transition: 'transform 0.48s cubic-bezier(0.22, 1, 0.36, 1)'
                 }}
-                className="relative flex flex-col items-center justify-center z-40"
+                className={`relative flex flex-col items-center justify-center z-40 ${
+                  deckCutState?.isActive ? 'pointer-events-none' : ''
+                }`}
               >
                 <div
                   ref={el => {

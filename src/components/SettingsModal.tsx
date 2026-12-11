@@ -1,13 +1,12 @@
-import { leaveGuild } from '../features/guild/guildManager';
+﻿import { leaveGuild } from '../features/guild/guildManager';
 import { BRAND_NAME } from '../config/brand';
 import { useEscapeKey } from '../hooks/useEscapeKey';
 import React, { useState } from 'react';
-import { X, Volume2, VolumeX, Sliders, Palette, Activity, Sparkles, Trophy, Bot, Flame, Globe, ShieldCheck, Download, Trash2, Cpu, Layers } from 'lucide-react';
-import { GameSettings, TableTheme, AIDifficulty, AmbienceType, GraphicsQuality, getCardBackForTheme } from '../types/game';
+import { X, Volume2, VolumeX, Sliders, Activity, Sparkles, Trophy, Bot, Flame, Globe, ShieldCheck, Download, Trash2, Cpu } from 'lucide-react';
+import { GameSettings, AIDifficulty, AmbienceType, GraphicsQuality } from '../types/game';
 import { sound } from '../core/audio/soundEngine';
 import { getLanguage, setLanguage, Language, translations } from '../utils/i18n';
-import { getUserProfile, calculateLevel, exportUserDataAsJson, deleteAccountAndRemoteData, UserProfile } from '../features/profile/profileManager';
-import { isItemLockedByLevel } from '../features/progression/levelRewards';
+import { getUserProfile, exportUserDataAsJson, deleteAccountAndRemoteData, UserProfile } from '../features/profile/profileManager';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -24,13 +23,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onProfileReset,
   onClose
 }) => {
-  const [activeTab, setActiveTab] = useState<'themes' | 'audio' | 'rules' | 'privacy'>('themes');
+  const [activeTab, setActiveTab] = useState<'audio' | 'rules' | 'privacy'>('audio');
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
   const [lang, setLang] = useState<Language>(getLanguage());
   const t = translations[lang];
-  const userProfile = getUserProfile();
-  const userLevel = calculateLevel(userProfile.xp || 0).level;
 
   useEscapeKey(isOpen, onClose);
 
@@ -41,102 +38,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     onClose();
   };
 
-  const themes: { id: TableTheme; name: string; subtitle: string; preview: string; badge: string; cardDesc: string }[] = [
-    {
-      id: 'estoril_blue',
-      name: 'Estoril Blue',
-      subtitle: 'Safir Metalik & Dinamik Neon Efektleri',
-      preview: 'from-[#0284c7] via-[#034d82] to-[#021226] border-sky-300 shadow-[0_0_15px_rgba(56,189,248,0.5)]',
-      badge: 'M-POWER',
-      cardDesc: 'Estoril Sport Kart & Çift Yarış Deseni'
-    },
-    {
-      id: 'alpine_white',
-      name: 'Alpine White',
-      subtitle: 'Beyaz Mermer Çuha & Platin İşleme',
-      preview: 'from-[#e2e8f0] via-[#94a3b8] to-[#334155] border-slate-300 text-slate-900',
-      badge: 'PLATINUM',
-      cardDesc: 'Alpine Platinum Kart & Fildişi Doku'
-    },
-    {
-      id: 'melbourne_red',
-      name: 'Melbourne Red',
-      subtitle: 'Derin Metalik Kırmızı & Altın Dikiş',
-      preview: 'from-[#8a0e1b] via-[#57050e] to-[#1c0205] border-red-400/80',
-      badge: 'SPEED',
-      cardDesc: 'Melbourne Speed Kart & Yakut Bordür'
-    },
-    {
-      id: 'monaco_velvet',
-      name: 'Monaco Velvet',
-      subtitle: 'Monte Carlo Royale & Gece Moru & Kraliyet Altını',
-      preview: 'from-[#3b0764] via-[#240440] to-[#0f011a] border-amber-400 shadow-[0_0_15px_rgba(245,158,11,0.4)]',
-      badge: 'ROYALE',
-      cardDesc: 'Monaco Royal Kart & Altın Kraliyet Tacı'
-    },
-    {
-      id: 'traditional',
-      name: 'Zümrüt Kıraathane',
-      subtitle: 'Klasik Yeşil Çuha & Maun Ağacı',
-      preview: 'from-[#0d422e] via-[#082a1d] to-[#04170f] border-emerald-500/60',
-      badge: 'KLASİK',
-      cardDesc: 'Klasik Bicycle Mavi Kart Arkası'
-    },
-    {
-      id: 'sakura',
-      name: 'Sakura Spirit',
-      subtitle: 'Gece Kiraz Çiçeği & Mürdüm Kadife',
-      preview: 'from-[#3b0a28] via-[#220625] to-[#120317] border-pink-400/60',
-      badge: 'ZARİF',
-      cardDesc: 'Sakura Çiçek Monogramı Pembe Kart'
-    },
-    {
-      id: 'luxury_gold',
-      name: 'Lüks Varak',
-      subtitle: 'Casino Royale & 24k Altın İşleme',
-      preview: 'from-[#381408] via-[#21090d] to-[#0d0407] border-amber-500/60',
-      badge: 'VIP',
-      cardDesc: '24k Altın Folyo & Varak Ejderha'
-    },
-    {
-      id: 'neon_cyber',
-      name: 'Neon Cyberpunk',
-      subtitle: 'Siber Izgara & Elektrik Lazer Raylar',
-      preview: 'from-[#0e3a5c] via-[#1e0b36] to-[#040714] border-cyan-400/70 shadow-[0_0_15px_rgba(34,211,238,0.4)]',
-      badge: 'CYBER',
-      cardDesc: 'Siber Neon Kart & Hareketli Tarayıcı'
-    },
-    {
-      id: 'ottoman_palace',
-      name: 'Saray İhtişamı',
-      subtitle: 'Hünkar Bordosu & İznik Çini Altın Varak',
-      preview: 'from-[#5c1127] via-[#2e0714] to-[#120206] border-amber-400/70',
-      badge: 'PAYİTAHT',
-      cardDesc: 'Payitaht Tuğra & Selçuklu Yıldızı Kart'
-    },
-    {
-      id: 'arctic_aurora',
-      name: 'Kuzey Işıkları',
-      subtitle: 'Buzul Turkuazı & Kutup Aurorası Parıltısı',
-      preview: 'from-[#0d4f4f] via-[#07283b] to-[#021019] border-emerald-300/70',
-      badge: 'AURORA',
-      cardDesc: 'Aurora Kristal & Kutup Yıldızı Kart'
-    }
-  ];
-
-  const cardBacks: { id: string; name: string; badge: string }[] = [
-    { id: 'classic_blue', name: 'Klasik Mavi', badge: 'KLASİK' },
-    { id: 'estoril_sport', name: 'Estoril Sport', badge: 'M-POWER' },
-    { id: 'alpine_platinum', name: 'Alpine Platinum', badge: 'PLATINUM' },
-    { id: 'melbourne_speed', name: 'Melbourne Speed', badge: 'SPEED' },
-    { id: 'cyber_neon', name: 'Siber Neon', badge: 'LVL 2' },
-    { id: 'gold_dragon', name: 'Altın Ejder', badge: 'LVL 3' },
-    { id: 'monaco_royal', name: 'Monaco Royal', badge: 'ROYALE' },
-    { id: 'sakura_blossom', name: 'Sakura Çiçeği', badge: 'ZARİF' },
-    { id: 'ottoman_tughra', name: 'Payitaht Tuğra', badge: 'LVL 6' },
-    { id: 'aurora_crystal', name: 'Kuzey Kristali', badge: 'LVL 7' },
-    { id: 'obsidian_flame', name: 'Obsidyen Alev', badge: 'LVL 8' }
-  ];
 
   return (
     <div
@@ -164,19 +65,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
         {/* Navigation Tabs */}
         <div className="flex items-center gap-1.5 p-1 bg-slate-950/80 rounded-2xl border border-white/10 mb-5 shrink-0">
-          <button
-            onClick={() => {
-              sound.playClick();
-              setActiveTab('themes');
-            }}
-            className={`flex-1 py-2 px-3 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-              activeTab === 'themes' ? 'bg-amber-400 text-slate-950 shadow-sm' : 'text-slate-400 hover:text-white hover:bg-white/5'
-            }`}
-          >
-            <Palette className="w-3.5 h-3.5" />
-            <span>{t.tabThemes}</span>
-          </button>
-
           <button
             onClick={() => {
               sound.playClick();
@@ -219,119 +107,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
         {/* Tab Contents (Scrollable Area) */}
         <div className="overflow-y-auto space-y-5 text-sm pr-1 flex-1">
-          {/* TAB 1: MASA TEMASI */}
-          {activeTab === 'themes' && (
-            <div className="space-y-5">
-              {/* Masa Teması Seçici */}
-              <div>
-                <div className="flex items-center justify-between mb-2.5">
-                  <label className="font-bold text-white flex items-center gap-2 text-xs sm:text-sm">
-                    <Palette className="w-4 h-4 text-amber-400" />
-                    {t.themeLabel}
-                  </label>
-                  <span className="text-[11px] text-amber-300 font-mono font-bold">
-                    {themes.find(th => th.id === settings.theme)?.name}
-                  </span>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {themes.map(th => {
-                    const lock = isItemLockedByLevel('theme', th.id, userLevel);
-                    const isSelected = settings.theme === th.id;
-                    return (
-                      <button
-                        key={th.id}
-                        disabled={lock.isLocked}
-                        onClick={() => {
-                          if (lock.isLocked) return;
-                          sound.playClick();
-                          const matchingCardBack = getCardBackForTheme(th.id);
-                          onUpdateSettings({ theme: th.id, cardBack: matchingCardBack });
-                        }}
-                        className={`p-3 rounded-2xl border text-left transition-all relative overflow-hidden bg-gradient-to-br ${
-                          lock.isLocked
-                            ? 'opacity-40 grayscale cursor-not-allowed border-white/5'
-                            : 'cursor-pointer hover:opacity-100 hover:border-white/40'
-                        } ${th.preview} ${
-                          isSelected
-                            ? 'ring-2 ring-amber-400 shadow-[0_0_20px_rgba(245,158,11,0.3)] scale-[1.01]'
-                            : !lock.isLocked ? 'opacity-70' : ''
-                        }`}
-                      >
-                        <div className="flex items-center justify-between mb-1">
-                          <span className="font-black text-xs sm:text-sm text-white font-cyber tracking-wide flex items-center gap-1.5">
-                            {th.name}
-                            {lock.isLocked && <span className="text-[10px] text-amber-300">LVL {lock.requiredLevel}</span>}
-                          </span>
-                          <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-white/10 text-slate-200 border border-white/20">
-                            {lock.isLocked ? `KİLİTLİ (LVL ${lock.requiredLevel})` : th.badge}
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-slate-300/80 font-sans">{th.subtitle}</p>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Temaya Özel Kart Deseni Bilgisi & Özel Kart Arkası Seçici */}
-              <div className="p-3.5 rounded-2xl bg-slate-900/90 border border-white/10 space-y-3">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400/20 to-orange-500/20 border border-amber-400/40 flex items-center justify-center text-amber-300 text-sm shadow-sm">
-                      <Layers className="w-4 h-4" aria-hidden="true" />
-                    </div>
-                    <div>
-                      <span className="font-bold text-xs text-white block">
-                        {t.autoCardSetTitle}
-                      </span>
-                      <span className="text-[11px] text-slate-400 block mt-0.5">
-                        {themes.find(th => th.id === settings.theme)?.cardDesc || 'Temaya özel el yapımı kart deseni'}
-                      </span>
-                    </div>
-                  </div>
-                  <span className="px-2 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 text-[10px] font-mono font-bold shrink-0">
-                    {t.autoCardSetActive}
-                  </span>
-                </div>
-
-                <div className="border-t border-white/10 pt-3">
-                  <span className="text-[11px] font-bold text-slate-300 block mb-2">
-                    {lang === 'en' ? 'Custom Card Back Override:' : 'Özel Kart Arkası Seçimi:'}
-                  </span>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                    {cardBacks.map(cb => {
-                      const cbLock = isItemLockedByLevel('card_back', cb.id, userLevel);
-                      const isSelected = settings.cardBack === cb.id;
-                      return (
-                        <button
-                          key={cb.id}
-                          disabled={cbLock.isLocked}
-                          onClick={() => {
-                            if (cbLock.isLocked) return;
-                            sound.playClick();
-                            onUpdateSettings({ cardBack: cb.id });
-                          }}
-                          className={`px-2.5 py-2 rounded-xl border text-left text-xs font-bold transition-all flex items-center justify-between gap-1.5 ${
-                            cbLock.isLocked
-                              ? 'opacity-40 cursor-not-allowed border-white/5 bg-slate-950/50 text-slate-500'
-                              : isSelected
-                              ? 'border-amber-400 bg-amber-400/15 text-amber-300 shadow-sm cursor-pointer'
-                              : 'border-white/10 bg-white/5 text-slate-300 hover:text-white cursor-pointer'
-                          }`}
-                        >
-                          <span className="truncate">{cb.name}</span>
-                          <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-black/40 text-amber-300/90 shrink-0">
-                            {cbLock.isLocked ? `L${cbLock.requiredLevel}` : cb.badge}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
           {/* TAB 2: SES & DİL */}
           {activeTab === 'audio' && (
             <div className="space-y-4">

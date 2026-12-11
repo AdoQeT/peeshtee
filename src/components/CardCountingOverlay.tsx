@@ -24,6 +24,11 @@ import { getLanguage, onLanguageChange, translations, Language } from '../utils/
 import { sound } from '../core/audio/soundEngine';
 import { motion } from '../motion/config';
 
+/** The end-of-round count runs this many times faster than the original pacing. */
+const COUNT_SPEEDUP = 6;
+/** The gather flight into the team decks is slower than the per-card count so it still reads. */
+const GATHER_SPEEDUP = 3.4;
+
 interface RectBox {
   left: number;
   top: number;
@@ -402,9 +407,9 @@ export const CardCountingOverlay: React.FC<Props> = ({
   const prefersReducedMotion = motion.prefersReducedMotion();
 
   const baseStepDelay = Math.round(
-    dealSpeed === 'fast' ? 160 : dealSpeed === 'cinematic' ? 360 : 260
+    (dealSpeed === 'fast' ? 160 : dealSpeed === 'cinematic' ? 360 : 260) / COUNT_SPEEDUP
   );
-  const stepDelay = prefersReducedMotion ? 16 : isFast ? 80 : baseStepDelay;
+  const stepDelay = prefersReducedMotion ? 16 : isFast ? 24 : baseStepDelay;
 
   const measureFlightRects = useCallback(
     (isUser: boolean, isPoint: boolean, currentPointCount: number): { startRect: RectBox; targetRect: RectBox } => {
@@ -560,7 +565,7 @@ export const CardCountingOverlay: React.FC<Props> = ({
             startRect: { left: pRect.left, top: pRect.top, width: pRect.width, height: pRect.height },
             targetRect: isUserTeam ? userTargetRect : oppTargetRect,
             topFaceCard: topPair?.topCard,
-            delayMs: idx * 90
+            delayMs: Math.round((idx * 90) / GATHER_SPEEDUP)
           });
         }
       }
@@ -576,7 +581,7 @@ export const CardCountingOverlay: React.FC<Props> = ({
             id: 'gather-team-partner-2',
             startRect: { left: pRect.left, top: pRect.top, width: pRect.width, height: pRect.height },
             targetRect: userTargetRect,
-            delayMs: 80
+            delayMs: 32
           });
         }
       }
@@ -588,7 +593,7 @@ export const CardCountingOverlay: React.FC<Props> = ({
             id: 'gather-team-opp-3',
             startRect: { left: sRect.left, top: sRect.top, width: sRect.width, height: sRect.height },
             targetRect: oppTargetRect,
-            delayMs: 140
+            delayMs: 56
           });
         }
       }
@@ -600,7 +605,7 @@ export const CardCountingOverlay: React.FC<Props> = ({
       const gatherTimer = window.setTimeout(() => {
         setGatherFlights([]);
         setPhase('counting');
-      }, Math.max(1, Math.round(1400 * motion.timeScale())));
+      }, Math.max(1, Math.round((1400 / GATHER_SPEEDUP) * motion.timeScale())));
       return () => window.clearTimeout(gatherTimer);
     }
 
@@ -818,7 +823,7 @@ export const CardCountingOverlay: React.FC<Props> = ({
           item={item}
           cardBack={cardBack}
           theme={theme}
-          durationMs={Math.max(1, Math.round(1150 * motion.timeScale()))}
+          durationMs={Math.max(1, Math.round((1150 / GATHER_SPEEDUP) * motion.timeScale()))}
         />
       ))}
 
@@ -829,7 +834,7 @@ export const CardCountingOverlay: React.FC<Props> = ({
           flight={userFlight}
           cardBack={cardBack}
           theme={theme}
-          durationMs={Math.max(140, stepDelay - 8)}
+          durationMs={Math.max(70, stepDelay + 12)}
           pointBadgeClass="bg-amber-400 text-slate-950"
         />
       )}
@@ -839,7 +844,7 @@ export const CardCountingOverlay: React.FC<Props> = ({
           flight={oppFlight}
           cardBack={cardBack}
           theme={theme}
-          durationMs={Math.max(140, stepDelay - 8)}
+          durationMs={Math.max(70, stepDelay + 12)}
           pointBadgeClass="bg-rose-500 text-white"
         />
       )}

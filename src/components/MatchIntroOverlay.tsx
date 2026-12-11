@@ -36,8 +36,8 @@ const PALETTES: Record<string, { glow: string; center: string; mid: string; edge
   monaco_velvet: { glow: '245,158,11', center: '#3b0764', mid: '#240440', edge: '#0a0114' },
   traditional: { glow: '16,185,129', center: '#0d442f', mid: '#062a1d', edge: '#031710' },
   sakura: { glow: '244,114,182', center: '#360c29', mid: '#1a051d', edge: '#0a010c' },
-  luxury_gold: { glow: '245,158,11', center: '#38150c', mid: '#1a090d', edge: '#070204' },
-  neon_cyber: { glow: '34,211,238', center: '#0e3a5c', mid: '#1e0b36', edge: '#03040c' },
+  luxury_gold: { glow: '245,158,11', center: '#2b2110', mid: '#140e06', edge: '#050302' },
+  neon_cyber: { glow: '34,211,238', center: '#1d1048', mid: '#0d0726', edge: '#03040c' },
   ottoman_palace: { glow: '251,191,36', center: '#5c1127', mid: '#2e0714', edge: '#0a0205' },
   arctic_aurora: { glow: '45,212,191', center: '#0d4f4f', mid: '#07283b', edge: '#010912' }
 };

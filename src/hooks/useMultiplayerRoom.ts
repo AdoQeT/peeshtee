@@ -754,9 +754,11 @@ export function useMultiplayerEvents({
           senderName: msg.senderName || 'Rakip oyuncu',
           reason
         });
-        recordMatchStats(true, 50, 0, 0, false, msg.senderName || 'Online Rakip');
-        setUserProfile(getUserProfile());
-        friendNetwork.announcePresence();
+        if (!isSpectatorRef.current && playersRef.current.length >= 2) {
+          recordMatchStats(true, 50, 0, 0, false, msg.senderName || 'Online Rakip');
+          setUserProfile(getUserProfile());
+          friendNetwork.announcePresence();
+        }
       }
     });
 

@@ -358,6 +358,7 @@ export function isDefaultPlayerName(name?: string): boolean {
   const n = name.trim();
   return (
     !n ||
+    isGuestName(n) ||
     /^Oyuncu_\d+$/i.test(n) ||
     n === 'Oyuncu (Sen)' ||
     n === 'Usta Oyuncu' ||
@@ -788,6 +789,12 @@ export function recordMatchStats(
   opponentName = 'Rakip'
 ): { xpEarned: number; newLevel: number; leveledUp: boolean } {
   const profile = getUserProfile();
+  const existingHistory = profile.matchHistory || [];
+  const now = Date.now();
+  // Deduplicate rapid double-fires (e.g., gameOver + post-match MP_MATCH_ABORTED or double callbacks)
+  if (existingHistory.length > 0 && now - existingHistory[0].date < 5000) {
+    return { xpEarned: 0, newLevel: profile.level || 1, leveledUp: false };
+  }
   if (isUno) {
     profile.stats.unoMatchesPlayed += 1;
     if (isWin) profile.stats.unoWins += 1;

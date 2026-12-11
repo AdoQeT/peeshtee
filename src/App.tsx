@@ -1187,8 +1187,9 @@ export default function App() {
             isOpen={isWelcomeOpen}
             profile={userProfile}
             onComplete={updated => {
-              setUserProfile(updated);
+              handleUpdateProfile(updated);
               setIsWelcomeOpen(false);
+              friendNetwork.announcePresence();
             }}
           />
         </Suspense>

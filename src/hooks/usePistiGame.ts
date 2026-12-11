@@ -244,6 +244,7 @@ export function usePistiGame({
   tableCardsRef.current = tableCards;
   playersRef.current = players;
   const dealTimersRef = useRef<number[]>([]);
+  const matchStatsRecordedRef = useRef(false);
 
   const {
     flyingCards,
@@ -563,6 +564,7 @@ export function usePistiGame({
       }
     ) => {
       clearScheduledTimers();
+      matchStatsRecordedRef.current = false;
       setSettings(configuredSettings);
       setIsSetupOpen(false);
       setIsMultiplayerOpen(false);
@@ -1578,7 +1580,8 @@ export function usePistiGame({
               const oBreakdown = calculateRoundBreakdown(latestPlayers[1], false);
               const isUserWin =
                 playerIndex === 0 || (latestPlayers.length === 4 && playerIndex === 2);
-              if (!isSpectatorRef?.current) {
+              if (!isSpectatorRef?.current && !matchStatsRecordedRef.current) {
+                matchStatsRecordedRef.current = true;
                 recordMatchStats(isUserWin, isUserWin ? 50 : 0, isUserWin ? 1 : 0, 0, false);
                 setUserProfile(getUserProfile());
               }
@@ -1701,7 +1704,8 @@ export function usePistiGame({
         matchWinner = newUserScore > newOppScore ? userSideAggregate : oppSideAggregate;
         const isUserWin = newUserScore > newOppScore;
         const oppName = oppSideAggregate.name || 'Rakip';
-        if (!isSpectatorRef?.current) {
+        if (!isSpectatorRef?.current && !matchStatsRecordedRef.current) {
+          matchStatsRecordedRef.current = true;
           const xpRes = recordMatchStats(
             isUserWin,
             newUserScore,
@@ -2249,7 +2253,8 @@ export function usePistiGame({
     if (isMultiplayerGameRef.current) {
       const isSpectatorNow = Boolean(isSpectatorRef?.current);
       const isAlreadyOver = Boolean(roundScores?.isGameOver);
-      if (!isSpectatorNow && roundScores && !isAlreadyOver && playersRef.current.length >= 2) {
+      if (!isSpectatorNow && roundScores && !isAlreadyOver && !matchStatsRecordedRef.current && playersRef.current.length >= 2) {
+        matchStatsRecordedRef.current = true;
         const uScore = playersRef.current[0].score;
         const oScore = playersRef.current[1].score;
         const isWin = uScore > oScore;

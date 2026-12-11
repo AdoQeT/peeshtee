@@ -32,7 +32,7 @@ export const SearchingView: React.FC<SearchingViewProps> = ({
   onKeepSearching,
   onFillWithBots,
 }) => {
-  const modeLabel = `${gameType === 'uno' ? 'RENQ' : 'Pişti'} · ${playerCount}P`;
+  const modeLabel = `${gameType === 'uno' ? 'KROMA' : 'Pişti'} · ${playerCount}P`;
 
   if (state.phase === 'countdown') {
     return (

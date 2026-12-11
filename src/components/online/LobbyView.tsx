@@ -79,7 +79,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
       <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-4 flex items-center justify-between gap-3">
         <div>
           <p className="text-xs font-medium uppercase tracking-wider text-white/45">
-            {gameType === 'uno' ? 'RENQ' : 'Pişti'} · {playerCount}P
+            {gameType === 'uno' ? 'KROMA' : 'Pişti'} · {playerCount}P
           </p>
           <p className="text-2xl font-mono font-bold tracking-[0.2em] text-white mt-0.5">
             {roomCode}

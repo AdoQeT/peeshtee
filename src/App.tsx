@@ -139,7 +139,7 @@ export default function App() {
     } catch {}
   }, [settings]);
 
-  // Premium screen transition: a short opacity lift on menu ↔ table ↔ RENQ.
+  // Premium screen transition: a short opacity lift on menu ↔ table ↔ KROMA.
   useEffect(() => {
     const el = shellRef.current;
     if (!el) return;
@@ -830,7 +830,7 @@ export default function App() {
         <Suspense
           fallback={
             <div className="flex-1 flex items-center justify-center text-amber-400 font-cyber">
-              RENQ Yükleniyor...
+              KROMA Yükleniyor...
             </div>
           }
         >

@@ -265,7 +265,7 @@ export const MatchIntroOverlay: React.FC<MatchIntroOverlayProps> = ({
             letterSpacing: reduced ? '0.16em' : undefined
           }}
         >
-          {gameType === 'uno' ? 'RENQ' : 'PİŞTİ'}
+          {gameType === 'uno' ? 'KROMA' : 'PİŞTİ'}
         </h1>
       </div>
 

@@ -129,7 +129,7 @@ export const UnoOpponentSeat: React.FC<UnoOpponentSeatProps> = React.memo(({
             </span>
             {player.hasCalledUno && (
               <span className="px-1.5 py-0.5 rounded bg-gradient-to-r from-red-600 to-amber-500 text-[9px] font-black text-white animate-pulse">
-                RENQ!
+                KROMA!
               </span>
             )}
           </div>

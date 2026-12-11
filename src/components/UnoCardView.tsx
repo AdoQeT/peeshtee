@@ -151,7 +151,7 @@ export const UnoCardBack: React.FC<{
         {/* Angled Crimson & Brass Oval Crest */}
         <div className="w-[84%] h-[56%] rounded-full bg-gradient-to-r from-red-700 via-rose-600 to-red-700 border-[1.5px] border-amber-300/90 shadow-md transform -rotate-25 flex items-center justify-center">
           <span className="font-black italic tracking-tight text-amber-200 text-xs sm:text-base font-sans drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">
-            RENQ
+            KROMA
           </span>
         </div>
       </div>

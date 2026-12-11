@@ -176,7 +176,7 @@ export const UnoGameView: React.FC<UnoGameViewProps> = ({
     roundWinner: null,
     isRoundOver: false,
     isGameOver: false,
-    lastActionMessage: 'RENQ Masasına Hoş Geldiniz!'
+    lastActionMessage: 'KROMA Masasına Hoş Geldiniz!'
   }));
 
   // Synchronous mirrors to prevent React 18 batching closure bugs
@@ -408,18 +408,32 @@ export const UnoGameView: React.FC<UnoGameViewProps> = ({
         targetRotation: options.targetRotation ?? (Math.random() * 14 - 7),
         startFaceUp: options.startFaceUp ?? false,
         endFaceUp: options.endFaceUp ?? true,
-        duration: options.duration ?? (options.motionType === 'play' ? 490 : 440),
-        arcHeight: options.arcHeight ?? (options.motionType === 'play' ? 125 : 85),
+        duration:
+          options.duration ??
+          (options.motionType === 'pisti_slam'
+            ? 420
+            : options.motionType === 'play'
+              ? 340
+              : 300),
+        arcHeight:
+          options.arcHeight ??
+          (options.motionType === 'pisti_slam'
+            ? 56
+            : options.motionType === 'play'
+              ? 42
+              : 28),
         motionType: options.motionType ?? 'deal',
         size: 'md',
         onComplete: () => {
-          setFlyingCards(prev => prev.filter(c => c.id !== animId));
-          setHiddenCardIds(prev => {
-            const next = new Set(prev);
-            next.delete(card.id);
-            return next;
-          });
           options.onFinish?.();
+          requestAnimationFrame(() => {
+            setFlyingCards(prev => prev.filter(c => c.id !== animId));
+            setHiddenCardIds(prev => {
+              const next = new Set(prev);
+              next.delete(card.id);
+              return next;
+            });
+          });
         }
       };
 
@@ -602,7 +616,7 @@ export const UnoGameView: React.FC<UnoGameViewProps> = ({
           let startingDirection: 1 | -1 = 1;
           let startingPenalty = 0;
 
-          // Official RENQ Opening Card Rules
+          // Official KROMA Opening Card Rules
           if (initialCard.value === 'draw2') {
             startingPenalty = 2;
           } else if (initialCard.value === 'skip') {
@@ -969,16 +983,27 @@ export const UnoGameView: React.FC<UnoGameViewProps> = ({
           : `${cardReadable} attı!`
       );
 
+      const isPowerCard =
+        card.value === 'draw2' ||
+        card.value === 'wild_draw4' ||
+        card.value === 'skip' ||
+        card.value === 'reverse' ||
+        card.value === 'wild';
+
       spawnFlyingUnoCard(card, startRect, targetRect, {
         startFaceUp: playerIdx === 0,
         endFaceUp: true,
         startRotation: startRot,
         targetRotation: finalRotation,
-        motionType: 'play',
-        arcHeight: 125,
-        duration: 490,
+        motionType: isPowerCard ? 'pisti_slam' : 'play',
+        arcHeight: isPowerCard ? 56 : 42,
+        duration: isPowerCard ? 420 : 340,
         onFinish: () => {
-          sound.playClick();
+          if (isPowerCard) {
+            sound.playPistiSlam();
+          } else {
+            sound.playClick();
+          }
           setTablePulseKey(k => k + 1);
 
           // Update Fanned Discard Stack (Keep last 5 cards so history is clearly visible!)
@@ -1010,7 +1035,7 @@ export const UnoGameView: React.FC<UnoGameViewProps> = ({
             }, 0);
 
             const newPlayerScore = actingPlayer.score + totalRoundPoints;
-            const isGameEnd = true; // Her tamamlanan RENQ maçı/eli profile ve maç geçmişine kaydedilir
+            const isGameEnd = true; // Her tamamlanan KROMA maçı/eli profile ve maç geçmişine kaydedilir
 
             if (isGameEnd && !isSpectator) {
               const oppName = playerIdx === 0 ? (nextPlayers[1]?.name || (isMultiplayer ? 'Online Rakip' : 'Bot')) : (nextPlayers[playerIdx]?.name || 'Bot');
@@ -1045,27 +1070,27 @@ export const UnoGameView: React.FC<UnoGameViewProps> = ({
             return;
           }
 
-          // Check RENQ declaration when dropping to exactly 1 card (read live ref so mid-flight RENQ clicks count!)
+          // Check KROMA declaration when dropping to exactly 1 card (read live ref so mid-flight KROMA clicks count!)
           if (remainingHandCount === 1) {
             const hadCalled = Boolean(playersSyncRef.current[playerIdx]?.hasCalledUno || actingPlayer.hasCalledUno);
             if (playerIdx === 0) {
               if (!hadCalled) {
-                // User forgot to declare RENQ! Auto +2 penalty!
+                // User forgot to declare KROMA! Auto +2 penalty!
                 sound.playUnoDrawPenalty();
                 drawCardsForPlayer(0, 2);
-                showSeatBubble(0, 'RENQ Demedin! (+2 Kart)', 2600);
-                triggerBanner('"RENQ!" demeyi unuttun! Ceza olarak 2 kart çektin!', 'draw', 3000);
+                showSeatBubble(0, 'KROMA Demedin! (+2 Kart)', 2600);
+                triggerBanner('"KROMA!" demeyi unuttun! Ceza olarak 2 kart çektin!', 'draw', 3000);
               } else {
-                showSeatBubble(0, 'RENQ!', 2400);
+                showSeatBubble(0, 'KROMA!', 2400);
               }
             } else {
               if (!hadCalled) {
                 sound.playUnoDrawPenalty();
                 drawCardsForPlayer(playerIdx, 2);
-                showSeatBubble(playerIdx, 'RENQ Demedi! (+2 Kart)', 2400);
-                triggerBanner(`${actingPlayer.name} "RENQ!" demeyi unuttu ve 2 kart çekti!`, 'draw', 3000);
+                showSeatBubble(playerIdx, 'KROMA Demedi! (+2 Kart)', 2400);
+                triggerBanner(`${actingPlayer.name} "KROMA!" demeyi unuttu ve 2 kart çekti!`, 'draw', 3000);
               } else {
-                showSeatBubble(playerIdx, 'RENQ!', 2400);
+                showSeatBubble(playerIdx, 'KROMA!', 2400);
               }
             }
           }
@@ -1290,8 +1315,8 @@ export const UnoGameView: React.FC<UnoGameViewProps> = ({
         playersSyncRef.current = updatedWithUno;
         setPlayers(updatedWithUno);
         sound.playUnoShout();
-        showSeatBubble(targetLocalIdx, 'RENQ DEDİ!', 2500);
-        triggerBanner(`${currentPlayers[targetLocalIdx]?.name || 'Rakip'} "RENQ!" DEDİ!`, 'uno');
+        showSeatBubble(targetLocalIdx, 'KROMA DEDİ!', 2500);
+        triggerBanner(`${currentPlayers[targetLocalIdx]?.name || 'Rakip'} "KROMA!" DEDİ!`, 'uno');
       } else if (event.type === 'MP_UNO_PASS') {
         if (event.senderPeerId === multiplayerManager.instanceId) return;
         if (!isSenderAuthorized(event.seatIndex, event.senderPeerId)) return;
@@ -1334,7 +1359,7 @@ export const UnoGameView: React.FC<UnoGameViewProps> = ({
         showSeatBubble(targetLocalIdx, 'Bot Devraldı', 2500);
         pushActionLog(`${event.botName || 'Bot'} ayrılan oyuncunun koltuğunu devraldı!`);
       } else if (event.type === 'PEER_DISCONNECTED') {
-        // In 4-player online RENQ, Host seamlessly hands disconnected guest's seat to an AI bot so the match continues!
+        // In 4-player online KROMA, Host seamlessly hands disconnected guest's seat to an AI bot so the match continues!
         const disconnectedPeerId = event.peerId;
         const currentPlayers = playersSyncRef.current;
         const N = currentPlayers.length;
@@ -1508,12 +1533,12 @@ export const UnoGameView: React.FC<UnoGameViewProps> = ({
         senderPeerId: multiplayerManager.instanceId
       });
     }
-    showSeatBubble(0, 'RENQ DEDİ!', 2500);
-    triggerBanner('"RENQ!" DEDİNİZ!', 'uno');
+    showSeatBubble(0, 'KROMA DEDİ!', 2500);
+    triggerBanner('"KROMA!" DEDİNİZ!', 'uno');
     confetti({ particleCount: 75, spread: 70, origin: { y: 0.8 } });
   };
 
-  // Desktop Keyboard Ergonomics: 1..9 plays sorted hand card, D draws, U calls RENQ
+  // Desktop Keyboard Ergonomics: 1..9 plays sorted hand card, D draws, U calls KROMA
   useEffect(() => {
     if (isSpectator || gameState.currentTurn !== 0 || gameState.isRoundOver || isAnimatingAction || wildPickerCard) {
       return;
@@ -1575,8 +1600,8 @@ export const UnoGameView: React.FC<UnoGameViewProps> = ({
             playersSyncRef.current = updated;
             return updated;
           });
-          showSeatBubble(botIdx, 'RENQ!', 2400);
-          triggerBanner(`${currentBot.name} "RENQ!" DEDİ!`, 'uno');
+          showSeatBubble(botIdx, 'KROMA!', 2400);
+          triggerBanner(`${currentBot.name} "KROMA!" DEDİ!`, 'uno');
           if (isMultiplayer) {
             const botAbsSeat = (botIdx + mySeatIndex) % players.length;
             multiplayerManager.send({
@@ -1685,7 +1710,7 @@ export const UnoGameView: React.FC<UnoGameViewProps> = ({
     pushActionLog
   ]);
 
-  // Online RENQ Turn Countdown Timer (15s AFK protection + Host authoritative fallback)
+  // Online KROMA Turn Countdown Timer (15s AFK protection + Host authoritative fallback)
   useEffect(() => {
     if (!isMultiplayer || gameState.isRoundOver || isAnimatingAction || isUnoShuffling || isInitialDealing) {
       return;
@@ -1981,7 +2006,7 @@ export const UnoGameView: React.FC<UnoGameViewProps> = ({
           </button>
           <div className="flex items-center gap-2 px-1">
             <span className="text-lg sm:text-xl font-black italic tracking-tighter text-amber-300 font-cyber drop-shadow-md">
-              RENQ
+              KROMA
             </span>
             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-400/40">
               {isMultiplayer ? (t.mpRoomHeaderRenq || 'Multiplayer') : '3D Table'}
@@ -2512,7 +2537,7 @@ export const UnoGameView: React.FC<UnoGameViewProps> = ({
               </div>
             </div>
 
-            {/* Fiery RENQ Shout Button - strictly active when player has 2 cards and it's their turn */}
+            {/* Fiery KROMA Shout Button - strictly active when player has 2 cards and it's their turn */}
             {user.hand.length === 2 && isUserTurn && (
               <button
                 onClick={handleCallUno}

@@ -12,7 +12,7 @@ export const tr = {
   profile: 'Profil & Başarımlar',
 
   // Arcade Hub Main Menu
-  arcadeHubBadge: 'PİŞTİ  ·  RENQ',
+  arcadeHubBadge: 'PİŞTİ  ·  KROMA',
   arcadeSubtitle: 'KART OYUNLARI',
   offlineSectionTitle: 'TEK OYUNCULU',
   offlineSectionSub: 'Botlara karşı, hesap açmadan, hemen.',
@@ -32,12 +32,12 @@ export const tr = {
   mpDesc: '6 haneli oda koduyla arkadaşlarına katıl ya da hızlı eşleşmeyle masa bul.',
   mpBtn: 'ONLINE LOBİYİ AÇ',
   mpFeatureQuick: 'Hızlı eşleşme ve açık odalar',
-  mpFeatureModes: 'Pişti (1v1 / 2v2) ve RENQ',
+  mpFeatureModes: 'Pişti (1v1 / 2v2) ve KROMA',
   mpFeatureSocial: 'Arkadaş daveti ve masa içi tepkiler',
 
-  renqTitle: 'RENQ',
-  renqDesc: '108 kartlık renk oyunu. +2, +4, pas ve yön değiştirme var. Son karta inince "RENQ!" demeyi unutma.',
-  renqBtn: 'RENQ BAŞLAT',
+  renqTitle: 'KROMA',
+  renqDesc: '108 kartlık renk oyunu. +2, +4, pas ve yön değiştirme var. Son karta inince "KROMA!" demeyi unutma.',
+  renqBtn: 'KROMA BAŞLAT',
   specialMode: '108 kart',
   customSetup: 'Özel Oyun Kur & Başlat',
 
@@ -75,9 +75,9 @@ export const tr = {
 
   // Rules Modal (How to Play)
   rulesTitle: 'OYUN KURALLARI',
-  rulesSubtitle: 'Pişti & RENQ Puanlama ve Mekanik Rehberi',
+  rulesSubtitle: 'Pişti & KROMA Puanlama ve Mekanik Rehberi',
   rulesTabPisti: 'Pişti Kuralları',
-  rulesTabRenq: 'RENQ Kuralları',
+  rulesTabRenq: 'KROMA Kuralları',
   rulesDealTitle: 'Dağıtım & Kart Toplama',
   rulesDealDesc: "Masanın ortasına 4 kart konulur (ilk 3 kapalı, en üst açık). Herkese 4'er kart dağıtılır. Yerdeki kartla aynı değerde kart atan veya Vale atan yerdeki tüm kartları toplar.",
   rulesJackTitle: 'Vale (J) Gücü & Pişti',
@@ -91,8 +91,8 @@ export const tr = {
   rulesRenqMatchDesc: 'Yerdeki kartla aynı renk veya aynı sayıdaki kartı at. Uygun kartın yoksa desteden 1 kart çek.',
   rulesRenqStackTitle: '+2 & +4 Cezaları Birikir (Stacking)',
   rulesRenqStackDesc: 'Birisi +2 attığında elinde +2 veya +4 varsa üstüne basabilirsin! Ceza birikerek sonraki oyuncuya aktarılır.',
-  rulesRenqLastTitle: 'Son Karta Düşerken "RENQ!"',
-  rulesRenqLastDesc: 'Elinde 2 kart varken birini oynayıp tek karta düşeceğin zaman RENQ butonuna basmayı unutma! Unutursan 2 kart ceza çekersin.',
+  rulesRenqLastTitle: 'Son Karta Düşerken "KROMA!"',
+  rulesRenqLastDesc: 'Elinde 2 kart varken birini oynayıp tek karta düşeceğin zaman KROMA butonuna basmayı unutma! Unutursan 2 kart ceza çekersin.',
   rulesUnderstood: 'Tamam, Anladım',
 
   // Settings Modal
@@ -158,7 +158,7 @@ export const tr = {
   mpJoinPlaceholder: '6 Haneli Kod (Örn: 482915)',
   mpJoinBtn: 'KATIL',
   mpPrivateInviteBadge: 'Özel Oda Daveti',
-  mpJoinRenqTable: 'RENQ Masasına Katıl',
+  mpJoinRenqTable: 'KROMA Masasına Katıl',
   mpJoinPistiTable: 'Pişti Masasına Katıl',
   mpRoomCodeLabel: 'Oda Kodu:',
   mpLoggedInProfile: 'Giriş Yapan Profil:',
@@ -166,7 +166,7 @@ export const tr = {
   mpConnectingRoom: 'ODAYA BAĞLANILIYOR...',
   mpJoinWithCodeBtn: 'ODAYA KATIL',
   mpWantNewRoomLink: 'Yeni bir oda kurmak istiyorum (Tüm Menü)',
-  mpRoomHeaderRenq: 'RENQ ODASI',
+  mpRoomHeaderRenq: 'KROMA ODASI',
   mpRoomHeaderPisti: 'PİŞTİ ODASI',
   mpRoomHeaderPlayers: 'KİŞİLİK',
   mpCopied: 'Kopyalandı',
@@ -237,7 +237,7 @@ export const tr = {
   startNextRoundBtn: 'Sonraki El',
   readyRatio: 'Hazır',
 
-  // RENQ In-Game & HUD
+  // KROMA In-Game & HUD
   renqDirectionClockwise: 'Saat Yönü ⟳',
   renqDirectionCounter: 'Ters Yön ⟲',
   renqColorLabel: 'Renk:',
@@ -254,8 +254,8 @@ export const tr = {
   renqNoPlayableDraw: 'Elinde Uygun Kart Yok — Kart Çek!',
   renqCanPlayOrPass: 'Çektiğin kartı oynayabilir veya pas geçebilirsin!',
   renqPassBtn: 'Pas Geç',
-  renqShoutUnoBtn: '"RENQ!" DİYE BAĞIR!',
-  renqShoutedUnoBadge: '"RENQ!" DEDİN!',
+  renqShoutUnoBtn: '"KROMA!" DİYE BAĞIR!',
+  renqShoutedUnoBadge: '"KROMA!" DEDİN!',
   renqCardCountSuffix: 'Kart',
   renqPointSuffix: 'Puan',
   renqRoundOverTitle: 'EL BİTTİ!',
@@ -298,7 +298,7 @@ export const tr = {
   achStreak3Title: 'Yıldırım Seri',
   achStreak3Desc: 'Üst üste 3 maç kazan',
   achRenqWildTitle: 'Renk Fırtınası',
-  achRenqWildDesc: 'RENQ oyununda +4 Joker cezası at',
+  achRenqWildDesc: 'KROMA oyununda +4 Joker cezası at',
   achCenturyTitle: 'Kusursuz Zafer',
   achCenturyDesc: 'Bir Pişti maçında 100 veya daha fazla puan topla',
   achLevel5Title: 'Masa Hükümdarı',
@@ -360,7 +360,7 @@ export const tr = {
   youSuffix: '(Sen)',
   readyCheck: 'HAZIR',
   preparingMatch: 'Maç hazırlanıyor',
-  renqArena: 'RenQ Arenası',
+  renqArena: 'Kroma Arenası',
   pistiTable: 'Pişti Masası',
   teamA: 'TAKIM A',
   teamB: 'TAKIM B',
@@ -374,7 +374,7 @@ export const tr = {
   ],
   unoTips: [
     'Renk değiştirmeyi doğru zamana sakla.',
-    'Son kartından önce RenQ demeyi unutma!',
+    'Son kartından önce Kroma demeyi unutma!',
     'Özel kartları rakibin son kartına yaklaştığında kullan.',
     'Elindeki renk dağılımını rakibe belli etme.'
   ],

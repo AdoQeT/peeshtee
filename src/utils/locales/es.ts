@@ -12,7 +12,7 @@ export const es = {
   profile: 'Perfil y Logros',
 
   // Arcade Hub Main Menu
-  arcadeHubBadge: 'PIŞTI  ·  RENQ',
+  arcadeHubBadge: 'PIŞTI  ·  KROMA',
   arcadeSubtitle: 'JUEGOS DE CARTAS',
   offlineSectionTitle: 'UN JUGADOR',
   offlineSectionSub: 'Contra bots, sin cuenta, ahora mismo.',
@@ -32,12 +32,12 @@ export const es = {
   mpDesc: 'Únete a tus amigos con un código de 6 dígitos o busca mesa con la partida rápida.',
   mpBtn: 'ABRIR SALA EN LÍNEA',
   mpFeatureQuick: 'Partida rápida y salas abiertas',
-  mpFeatureModes: 'Pişti (1v1 / 2v2) y RENQ',
+  mpFeatureModes: 'Pişti (1v1 / 2v2) y KROMA',
   mpFeatureSocial: 'Invitaciones y reacciones en la mesa',
 
-  renqTitle: 'RENQ',
-  renqDesc: 'Un juego de colores con 108 cartas: +2, +4, salto y cambio de sentido. Di "RENQ!" con tu última carta.',
-  renqBtn: 'JUGAR RENQ',
+  renqTitle: 'KROMA',
+  renqDesc: 'Un juego de colores con 108 cartas: +2, +4, salto y cambio de sentido. Di "KROMA!" con tu última carta.',
+  renqBtn: 'JUGAR KROMA',
   specialMode: '108 cartas',
   customSetup: 'Configurar Partida Personalizada',
 
@@ -75,9 +75,9 @@ export const es = {
 
   // Rules Modal (How to Play)
   rulesTitle: 'REGLAS DEL JUEGO',
-  rulesSubtitle: 'Guía de Puntuación y Mecánicas de Pişti y RENQ',
+  rulesSubtitle: 'Guía de Puntuación y Mecánicas de Pişti y KROMA',
   rulesTabPisti: 'Reglas de Pişti',
-  rulesTabRenq: 'Reglas de RENQ',
+  rulesTabRenq: 'Reglas de KROMA',
   rulesDealTitle: 'Reparto y Captura',
   rulesDealDesc: 'Se colocan 4 cartas en el centro (3 boca abajo y 1 boca arriba) y 4 cartas a cada jugador. Jugar una carta del mismo valor que la superior o una Jota (J) captura todo el pozo.',
   rulesJackTitle: 'Poder de la Jota (J) y Pişti',
@@ -91,8 +91,8 @@ export const es = {
   rulesRenqMatchDesc: 'Juega una carta del mismo color o símbolo que la carta superior. Si no tienes jugada, roba 1 carta.',
   rulesRenqStackTitle: 'Acumulación de +2 y +4 (Stacking)',
   rulesRenqStackDesc: '¡Si alguien juega un +2, puedes responder con otro +2 o +4! El castigo se acumula para el siguiente jugador.',
-  rulesRenqLastTitle: '¡Grita "RENQ!" en tu Última Carta!',
-  rulesRenqLastDesc: 'Cuando te queden 2 cartas y vayas a bajar a 1 sola carta, ¡pulsa el botón RENQ! Olvidarlo suma 2 cartas de penalización.',
+  rulesRenqLastTitle: '¡Grita "KROMA!" en tu Última Carta!',
+  rulesRenqLastDesc: 'Cuando te queden 2 cartas y vayas a bajar a 1 sola carta, ¡pulsa el botón KROMA! Olvidarlo suma 2 cartas de penalización.',
   rulesUnderstood: 'Entendido, ¡A Jugar!',
 
   // Settings Modal
@@ -158,7 +158,7 @@ export const es = {
   mpJoinPlaceholder: 'Código de 6 dígitos (Ej: 482915)',
   mpJoinBtn: 'UNIRSE',
   mpPrivateInviteBadge: 'Invitación a Sala Privada',
-  mpJoinRenqTable: 'Unirse a Mesa de RENQ',
+  mpJoinRenqTable: 'Unirse a Mesa de KROMA',
   mpJoinPistiTable: 'Unirse a Mesa de Pişti',
   mpRoomCodeLabel: 'Código de Sala:',
   mpLoggedInProfile: 'Perfil Activo:',
@@ -166,7 +166,7 @@ export const es = {
   mpConnectingRoom: 'CONECTANDO A LA SALA...',
   mpJoinWithCodeBtn: 'UNIRSE A LA SALA',
   mpWantNewRoomLink: 'Quiero crear una sala nueva (Menú Completo)',
-  mpRoomHeaderRenq: 'SALA RENQ',
+  mpRoomHeaderRenq: 'SALA KROMA',
   mpRoomHeaderPisti: 'SALA PIŞTI',
   mpRoomHeaderPlayers: 'JUGADORES',
   mpCopied: 'Copiado',
@@ -237,7 +237,7 @@ export const es = {
   startNextRoundBtn: 'Siguiente Ronda',
   readyRatio: 'Listos',
 
-  // RENQ In-Game & HUD
+  // KROMA In-Game & HUD
   renqDirectionClockwise: 'Sentido Horario ⟳',
   renqDirectionCounter: 'Sentido Antihorario ⟲',
   renqColorLabel: 'Color:',
@@ -254,8 +254,8 @@ export const es = {
   renqNoPlayableDraw: 'Sin Carta Válida — ¡Roba del Mazo!',
   renqCanPlayOrPass: '¡Puedes jugar la carta robada o pasar!',
   renqPassBtn: 'Pasar',
-  renqShoutUnoBtn: 'GRITAR "¡RENQ!"',
-  renqShoutedUnoBadge: '¡DIJISTE "RENQ"!',
+  renqShoutUnoBtn: 'GRITAR "¡KROMA!"',
+  renqShoutedUnoBadge: '¡DIJISTE "KROMA"!',
   renqCardCountSuffix: 'Cartas',
   renqPointSuffix: 'Pts',
   renqRoundOverTitle: '¡RONDA TERMINADA!',
@@ -298,7 +298,7 @@ export const es = {
   achStreak3Title: 'Racha Relámpago',
   achStreak3Desc: 'Gana 3 partidas seguidas',
   achRenqWildTitle: 'Tormenta de Color',
-  achRenqWildDesc: 'Juega un comodín +4 en RENQ',
+  achRenqWildDesc: 'Juega un comodín +4 en KROMA',
   achCenturyTitle: 'Victoria Centenaria',
   achCenturyDesc: 'Consigue 100 o más puntos en una partida de Pişti',
   achLevel5Title: 'Soberano de la Mesa',
@@ -360,7 +360,7 @@ export const es = {
   youSuffix: '(Tú)',
   readyCheck: 'LISTO',
   preparingMatch: 'Preparando partida',
-  renqArena: 'Arena RenQ',
+  renqArena: 'Arena Kroma',
   pistiTable: 'Mesa de Pişti',
   teamA: 'EQUIPO A',
   teamB: 'EQUIPO B',
@@ -374,7 +374,7 @@ export const es = {
   ],
   unoTips: [
     'Guarda tus comodines de cambio de color para el momento clave.',
-    '¡No olvides pulsar RenQ antes de quedarte con una sola carta!',
+    '¡No olvides pulsar Kroma antes de quedarte con una sola carta!',
     'Usa cartas de acción cuando a tu rival le quede una sola carta.',
     'Mantén impredecible la distribución de colores de tu mano.'
   ],

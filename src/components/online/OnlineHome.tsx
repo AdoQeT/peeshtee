@@ -61,28 +61,30 @@ export const OnlineHome: React.FC<OnlineHomeProps> = ({
                 : 'text-white/65 hover:text-white'
             }`}
           >
-            RENQ
+            KROMA
           </button>
         </div>
 
         <div className="rounded-2xl bg-white/[0.04] p-1 border border-white/10 flex">
-          <button
-            type="button"
-            onClick={() => onChangePlayerCount(2)}
-            className={`flex-1 rounded-xl py-2.5 text-sm font-semibold transition-colors min-h-[44px] flex items-center justify-center gap-1.5 ${
-              playerCount === 2
-                ? 'bg-white text-neutral-950'
-                : 'text-white/65 hover:text-white'
-            }`}
-          >
-            <Users className="w-4 h-4" />
-            <span>2P</span>
-          </button>
+          {gameType === 'pisti' && (
+            <button
+              type="button"
+              onClick={() => onChangePlayerCount(2)}
+              className={`flex-1 rounded-xl py-2.5 text-sm font-semibold transition-colors min-h-[44px] flex items-center justify-center gap-1.5 ${
+                playerCount === 2
+                  ? 'bg-white text-neutral-950'
+                  : 'text-white/65 hover:text-white'
+              }`}
+            >
+              <Users className="w-4 h-4" />
+              <span>2P</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => onChangePlayerCount(4)}
             className={`flex-1 rounded-xl py-2.5 text-sm font-semibold transition-colors min-h-[44px] flex items-center justify-center gap-1.5 ${
-              playerCount === 4
+              playerCount === 4 || gameType === 'uno'
                 ? 'bg-white text-neutral-950'
                 : 'text-white/65 hover:text-white'
             }`}

@@ -12,7 +12,7 @@ export const en = {
   profile: 'Profile & Achievements',
 
   // Arcade Hub Main Menu
-  arcadeHubBadge: 'PIŞTI  ·  RENQ',
+  arcadeHubBadge: 'PIŞTI  ·  KROMA',
   arcadeSubtitle: 'CARD GAMES',
   offlineSectionTitle: 'SINGLEPLAYER',
   offlineSectionSub: 'Against bots, no account needed, right now.',
@@ -32,12 +32,12 @@ export const en = {
   mpDesc: 'Join friends with a 6-digit room code or find a table with quick match.',
   mpBtn: 'OPEN ONLINE LOBBY',
   mpFeatureQuick: 'Quick match and open rooms',
-  mpFeatureModes: 'Pişti (1v1 / 2v2) and RENQ',
+  mpFeatureModes: 'Pişti (1v1 / 2v2) and KROMA',
   mpFeatureSocial: 'Friend invites and table reactions',
 
-  renqTitle: 'RENQ',
-  renqDesc: 'A 108-card colour game with +2, +4, skip and reverse. Say "RENQ!" when you are down to one card.',
-  renqBtn: 'LAUNCH RENQ',
+  renqTitle: 'KROMA',
+  renqDesc: 'A 108-card colour game with +2, +4, skip and reverse. Say "KROMA!" when you are down to one card.',
+  renqBtn: 'LAUNCH KROMA',
   specialMode: '108 cards',
   customSetup: 'Custom Match Setup',
 
@@ -75,9 +75,9 @@ export const en = {
 
   // Rules Modal (How to Play)
   rulesTitle: 'GAME RULES',
-  rulesSubtitle: 'Pişti & RENQ Scoring and Mechanics Guide',
+  rulesSubtitle: 'Pişti & KROMA Scoring and Mechanics Guide',
   rulesTabPisti: 'Pişti Rules',
-  rulesTabRenq: 'RENQ Rules',
+  rulesTabRenq: 'KROMA Rules',
   rulesDealTitle: 'Dealing & Capturing',
   rulesDealDesc: '4 cards are placed on the table (first 3 face-down, 4th face-up). 4 cards are dealt to each player. Playing a card matching the top card value or a Jack sweeps all cards on the table.',
   rulesJackTitle: 'Jack (J) Power & Pişti',
@@ -91,8 +91,8 @@ export const en = {
   rulesRenqMatchDesc: 'Match the top card by color or number. If you have no playable cards, draw 1 card from the deck.',
   rulesRenqStackTitle: '+2 & +4 Penalty Stacking',
   rulesRenqStackDesc: 'When an opponent plays a +2, you can counter with another +2 or +4! The accumulated penalty passes to the next player.',
-  rulesRenqLastTitle: 'Call "RENQ!" on Last Card',
-  rulesRenqLastDesc: 'When playing down to your final single card, tap the RENQ button before playing! Forgetting incurs a 2-card draw penalty.',
+  rulesRenqLastTitle: 'Call "KROMA!" on Last Card',
+  rulesRenqLastDesc: 'When playing down to your final single card, tap the KROMA button before playing! Forgetting incurs a 2-card draw penalty.',
   rulesUnderstood: "Got It, Let's Play",
 
   // Settings Modal
@@ -158,7 +158,7 @@ export const en = {
   mpJoinPlaceholder: '6-Digit Code (e.g. 482915)',
   mpJoinBtn: 'JOIN',
   mpPrivateInviteBadge: 'Private Room Invite',
-  mpJoinRenqTable: 'Join RENQ Table',
+  mpJoinRenqTable: 'Join KROMA Table',
   mpJoinPistiTable: 'Join Pişti Table',
   mpRoomCodeLabel: 'Room Code:',
   mpLoggedInProfile: 'Active Profile:',
@@ -166,7 +166,7 @@ export const en = {
   mpConnectingRoom: 'CONNECTING TO ROOM...',
   mpJoinWithCodeBtn: 'JOIN ROOM',
   mpWantNewRoomLink: 'I want to create a new room (Full Menu)',
-  mpRoomHeaderRenq: 'RENQ ROOM',
+  mpRoomHeaderRenq: 'KROMA ROOM',
   mpRoomHeaderPisti: 'PIŞTI ROOM',
   mpRoomHeaderPlayers: 'PLAYERS',
   mpCopied: 'Copied',
@@ -237,7 +237,7 @@ export const en = {
   startNextRoundBtn: 'Next Round',
   readyRatio: 'Ready',
 
-  // RENQ In-Game & HUD
+  // KROMA In-Game & HUD
   renqDirectionClockwise: 'Clockwise ⟳',
   renqDirectionCounter: 'Counter-Clockwise ⟲',
   renqColorLabel: 'Color:',
@@ -254,8 +254,8 @@ export const en = {
   renqNoPlayableDraw: 'No Playable Card — Draw From Deck!',
   renqCanPlayOrPass: 'You can play the drawn card or pass!',
   renqPassBtn: 'Pass',
-  renqShoutUnoBtn: 'SHOUT "RENQ!"',
-  renqShoutedUnoBadge: 'SHOUTED "RENQ!"',
+  renqShoutUnoBtn: 'SHOUT "KROMA!"',
+  renqShoutedUnoBadge: 'SHOUTED "KROMA!"',
   renqCardCountSuffix: 'Cards',
   renqPointSuffix: 'Pts',
   renqRoundOverTitle: 'ROUND OVER!',
@@ -298,7 +298,7 @@ export const en = {
   achStreak3Title: 'Lightning Streak',
   achStreak3Desc: 'Win 3 matches in a row',
   achRenqWildTitle: 'Color Storm',
-  achRenqWildDesc: 'Play a +4 Wild card in RENQ',
+  achRenqWildDesc: 'Play a +4 Wild card in KROMA',
   achCenturyTitle: 'Century Score',
   achCenturyDesc: 'Score 100 or more points in a Pişti match',
   achLevel5Title: 'Table Sovereign',
@@ -360,7 +360,7 @@ export const en = {
   youSuffix: '(You)',
   readyCheck: 'READY',
   preparingMatch: 'Preparing match',
-  renqArena: 'RenQ Arena',
+  renqArena: 'Kroma Arena',
   pistiTable: 'Pişti Table',
   teamA: 'TEAM A',
   teamB: 'TEAM B',
@@ -374,7 +374,7 @@ export const en = {
   ],
   unoTips: [
     'Save your wild color changes for the right moment.',
-    "Don't forget to shout RenQ before playing your second-to-last card!",
+    "Don't forget to shout Kroma before playing your second-to-last card!",
     'Use action cards when your opponent is down to their final card.',
     "Keep your hand's color distribution unpredictable."
   ],

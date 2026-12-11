@@ -275,17 +275,28 @@ export const OnlineModal: React.FC<MultiplayerModalProps> = ({
     run();
   }, [isOpen, pendingFriendInvite, onClearPendingInvite, localPlayer, playerCount, resetSlots, t.mpInviteSent]);
 
+  const handleChangeGameType = (nextGame: 'pisti' | 'uno') => {
+    setGameType(nextGame);
+    if (nextGame === 'uno') {
+      setPlayerCount(4);
+    }
+  };
+
   // Actions
   const handleFindMatch = () => {
     sound.playClick();
     setErrorMsg(null);
+    const effectiveSize: 2 | 4 = gameType === 'uno' ? 4 : playerCount;
+    if (gameType === 'uno' && playerCount !== 4) {
+      setPlayerCount(4);
+    }
     if (gameType === 'pisti') {
       setTargetScore(1);
     }
     setView('searching');
     matchmaker.start({
       game: gameType,
-      size: playerCount,
+      size: effectiveSize,
       playerName: localPlayer.name,
       playerAvatar: localPlayer.avatar,
       playerAvatarId: localPlayer.avatarId,
@@ -429,7 +440,7 @@ export const OnlineModal: React.FC<MultiplayerModalProps> = ({
               joinCode={joinCode}
               isConnecting={isConnecting}
               errorMsg={errorMsg}
-              onChangeGameType={setGameType}
+              onChangeGameType={handleChangeGameType}
               onChangePlayerCount={setPlayerCount}
               onChangeJoinCode={setJoinCode}
               onFindMatch={handleFindMatch}

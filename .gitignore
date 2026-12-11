@@ -36,3 +36,4 @@ tsconfig.tsbuildinfo
 .env
 .env.*
 !.env.example
+/freebuff-sites-build/

@@ -1219,6 +1219,19 @@ export const MultiplayerModal: React.FC<MultiplayerModalProps> = ({
                           >
                             101P
                           </button>
+                          <button
+                            onClick={() => {
+                              sound.playClick();
+                              setTargetScore(151);
+                            }}
+                            className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                              targetScore === 151
+                                ? 'bg-amber-400 text-slate-950 shadow-sm'
+                                : 'text-slate-400 hover:text-white'
+                            }`}
+                          >
+                            151P
+                          </button>
                         </div>
                       </div>
                     )}

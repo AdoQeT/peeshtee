@@ -1,101 +1,34 @@
-# Project P (Peeshtee: Overdrive) — Comprehensive Engineering Roadmap & Architecture Evolution
+# Project P (Peeshtee: Overdrive) — Active Engineering Roadmap
 
-This document establishes the official engineering roadmap, critical architectural audits, and active milestone deliverables for **Project P (Peeshtee: Overdrive)**.
-
----
-
-## 🎯 Master Architecture & Modernization Plan
-
-### 🚨 Phase 1: Security Hardening, Anti-Cheat & Core Environment
-- [x] **Repository Configuration & Rules Tracking**:
-  - Add `database.rules.json` and `firebase.json` directly to the repository so security rules are versioned and verifiable.
-  - Enforce least-privilege security rules: host-only room metadata mutations, `senderId` bound to `presence/$instanceId/uid === auth.uid`, member-scoped room event/presence reads, recipient-bound `invites`/`requests`/`notices`, and server-managed `admins/$uid`.
-- [x] **Secret Hygiene & Webhook Hardening**:
-  - Remove hardcoded Discord Webhook URLs from `scripts/sendDiscordChangelog.mjs` and remove founder passcode hashes from client bundle (`profileManager.ts`).
-  - Enforce `process.env.DISCORD_WEBHOOK_URL` and add `.env.example`.
-- [x] **Multiplayer Anti-Cheat & Packet Verification**:
-  - Verify message sender authenticity strictly via `PacketEnvelope.senderId` matching the assigned `peerId` in room slots.
-  - Enforce monotonic `seq` replay protection across all packets (including `GUEST_JOINED`, `HOST_LOBBY_SYNC`, `MP_GAME_START`).
-  - Deny unverified or missing seat/peerId actions in both Pişti and RENQ/Uno (`UnoGameView.tsx`).
-- [x] **Host-Authoritative Deck Secrecy (C2 — Completed in v1.31.0)**:
-  - Stop broadcasting full `seedDeck` and `seedUnoDeck` to all clients (`App.tsx`); deliver each player's hand via a private per-player channel (`rooms/$code/private/$peerId`) while keeping opaque card IDs separate from card faces.
-- [x] **Single Source of Truth Versioning & Build Config Fixes**:
-  - Fix `vite.config.ts` version string handling and wire `MainMenu.tsx` dynamically from `__APP_VERSION__`.
-  - Align `package.json` `engines` (`node: ">=24.12.0"`) and GitHub Actions CI (`node-version: 24`) with `firebase@13`.
+This document tracks the active milestone plan for **Deckly (Project P: Peeshtee Overdrive)** alongside its historical release archive.
 
 ---
 
-### 🧪 Phase 2: Comprehensive Test Coverage, Assets & CI/CD (Completed in v1.18.1)
-- [x] **Pure Function Unit Testing**:
-  - Unit tests for `src/core/rules.ts` (`scripts/testRules.mjs`): Pişti (10 pts), Double Pişti Jack-on-Jack (20 pts), Jack non-match sweeping (0 pts Pişti), 5-Rule instant win, card counting and score calculation (Aces: 1 pt, Jacks: 1 pt, Diamond 10: 3 pts, Club 2: 2 pts, majority cards: 3 pts).
-  - Unit tests for `src/core/ai/bot.ts` (`scripts/testBot.mjs`): Direct trick matching, Jack sweep thresholds, Jack preservation on low piles, and card counting on hard difficulty to prevent opponent Piştis.
-  - Unit tests for `src/features/uno/unoRules.ts` (`scripts/testUnoRules.mjs`): Color/rank validation, draw stacking rules (+2 countered by +2 or +4; +4 countered only by +4), AI color weighting and penalty stacking prioritization.
-  - Unified `npm test` script executing all 18 automated test cases in Node.js test runner.
-- [x] **GitHub Actions CI/CD Pipeline**:
-  - Created `.github/workflows/ci.yml` running on push & PR to `main` with Node 24 caching (aligned with `engines` and `firebase@13`), dependency installation (`npm ci`), test runner (`npm test`), and production build verification (`npm run build`).
-- [x] **Public Assets & Progressive Web App (PWA)**:
-  - Created root `public/` directory with `manifest.json`, scalable SVG app icon (`icon.svg`), and rich OpenGraph social share card (`og-image.svg`).
-  - Updated `index.html` with explicit viewport, theme color, SEO meta description, OpenGraph preview tags, Twitter cards, and web manifest linkage.
-- [x] **Offline Singleplayer Support**:
-  - Implemented `/sw.js` Service Worker with caching of static shells, assets, and Google Fonts fallback, enabling offline playability for singleplayer games.
-  - Registered Service Worker in production mode via `src/main.tsx`.
+## 🎯 Active Plan: Online Overhaul, Clean Slate & Matchmaking (v1.42.0+)
 
----
+- [x] **Part 1 — Firebase Clean Slate & Bot Profile Isolation** (Completed):
+  - Wipe all stale/test profiles, rooms, presence records, invites, and leaderboard entries in Firebase RTDB (`npm run clean-db` / `scripts/cleanDatabase.mjs`) so every player starts fresh from zero.
+  - Prevent AI bots (`isAI` / `bot-*` / test bots) from ever writing to `profiles/` or appearing on the global leaderboard (`profileManager.ts`, `leaderboardService.ts`).
 
-### 🃏 Phase 2.5: Polish, UX & Quick Wins (Completed in v1.18.2)
-- [x] **Dealer/Cutter Icon Removal**: Removed `RoleChip` (D and ✂️ icons) from the table surface; component now renders nothing, preserving type compatibility.
-- [x] **Monaco Velvet Ana Menü Teması**: Ana menü arka plan degradesi, TableSurface'taki gerçek tema renkleriyle (deep purple/violet) uyumlu hale getirildi ve tema değişiminde ambient glow güncellendi.
-- [x] **Yükleme Ekranı Hız Optimizasyonu**: `MatchIntroOverlay` varsayılan süresi 3000ms'den **2250ms**'e (%75) düşürüldü; riffle/tap animasyon zamanlamaları buna göre kalibre edildi.
-- [x] **Kart Animasyonu Motor Yükseltmesi** (`cardPhysicsEngine.ts`):
-  - `motionType` alanı eklendi: `deal`, `play`, `sweep`, `jack` — her tip için ayrı easing, loft yüksekliği, banking ve süre baskısı.
-  - `play` kartları: hafif elastic spring (`cubic-bezier(0.20, 1.10, 0.30, 1.02)`) ile oynanan hissi.
-  - `sweep` kartları: accelerate easing ile hızlı ve kararlı toplama.
-  - `jack` kartları: daha dramatik 130px loft, geniş yay eğrisi ve 38° aerodynamic pitch.
-  - Landing micro-settle: son %10'da küçük scale overshoot ile gerçek kart dokunuş hissi.
-  - `rotateZ` banking: kartlar eğrinin içine doğal olarak yaslanıyor.
-  - Keyframe adımları 18'den **20'ye** çıkarıldı, bezier eğrileri daha pürüzsüz.
+- [x] **Part 2 — Global Custom Avatar Synchronization** (Completed):
+  - Sync `customAvatarDataUrl` consistently across `profileManager.ts`, `friendNetwork.ts` (presence/explore nodes), `leaderboardService.ts`, online lobby seats (`MultiplayerModal.tsx`), and live game tables (`TableSurface.tsx`, `UnoGameView.tsx`) so custom profile photos are visible to all players everywhere.
 
----
+- [x] **Part 3 — Single-Hand ("1 Round") Online Pişti Mode** (Completed):
+  - Add a `1 Hand` (single-round) target option alongside `51 / 101 / 151` in Online Pişti lobby & match flow, concluding the match cleanly after Round 1 with winner announcement and rematch support.
 
-### ⚡ Phase 3: Architectural Decoupling, Bundle Optimization & Deep Bot AI
-- [x] **Large Component Modularization & Code Splitting**:
-  - Implemented `React.lazy` and `Suspense` boundary for `UnoGameView`, decoupling the secondary Renq/Uno bundle from initial chunk loading.
-- [x] **Further Hook & Bundle Decomposition (D1 & D2 — Completed in v1.31.0)**:
-  - Split `TableSurface.tsx`, `UnoGameView.tsx`, `usePistiGame.ts`, `App.tsx`, and `i18n.ts` into modular subcomponents/helpers (`DeckCutOverlay`, `RoundSummaryModal`, `PlayerHudBadge`, `UnoEndOverlays`, `pistiSetupHelpers`, `GlobalNotificationsLayer`, `locales/{tr,en,de,es}.ts`) and lazy-load `TableSurface`.
-- [x] **Advanced Bot AI Heuristics**:
-  - Hard bot difficulty enhanced with table pot point density evaluation (`potBasePoints`), thickness thresholds, and card-counting-based safe discards on empty tables.
-- [x] **Centralized Telemetry & Error Logging**:
-  - Implemented structured `src/utils/logger.ts` utility and routed all `console.*` calls across `src/` through `logger`.
-- [x] **Documentation Harmonization**:
-  - Updated `README.md` to eliminate obsolete MQTT/WebRTC/Vite 5 references and accurately document the Firebase Realtime Database and BroadcastChannel sync architecture.
-- [x] **Realistic Tabletop Physical Deck Counting**:
-  - Updated `TableSurface.tsx` and `CardCountingOverlay.tsx` so collected card piles do not disappear to 0 when counting starts, gliding cards directly from `tableRefs.collectedEls` into the counting piles.
+- [x] **Part 4 — Online Lobby UI Remake (From Scratch)** (Completed):
+  - Rebuild `MultiplayerModal.tsx` from scratch into a clean, minimal, uncluttered lobby with clear Create Room, Join by Code, and Quick Match flows, crisp seat cards with synced avatars, and streamlined host controls.
 
----
+- [x] **Part 5 — Player Search & Matchmaking Queue** (Completed):
+  - Add live player search (by name or `#friendCode`) and a real-time RTDB matchmaking queue (`matchmaking/`) supporting automatic pairing for 1v1 Pişti, 2v2 Pişti, and RENQ with queue status and cancel.
 
-### 🔮 Phase 4: Player Experience, Accessibility & Growth
-- [x] **Erişilebilirlik (a11y — Completed in v1.40.0)**:
-  - Klavye ile kart seçme ve oynama akışı (`1`–`4` / `1`–`9`, `ArrowLeft`/`ArrowRight`, `Tab` → `Enter`/`Space`), klavye ile deste kesme (`ArrowLeft`/`ArrowRight` + `Enter`); ARIA etiketleri kart elleri, skor tablosu ve modal'lar için tamamlandı.
-  - Ekran okuyucu desteği için 4 dilde eylem duyarlı anlamlı `aria-label` içerikleri (`"Karo 10 — Pişti yap (+10)"`, `"Maça Vale — Vale ile masayı süpür"`).
-- [x] **Gizlilik & Kullanıcı Hakları (KVKK/GDPR — Completed in v1.31.0)**:
-  - Hesap ve profil silme akışı (`deleteAccountAndRemoteData`); "Verilerimi İndir (JSON)" (`exportUserDataAsJson`) ve "Hesabımı ve Verilerimi Sil" seçenekleri ayarlar içinden.
-  - Gizlilik politikası ve veri şeffaflığı sekmesi (`SettingsModal.tsx`).
-- [x] **Hata İzleme & Prodüksiyon Gözlemleme (Completed in v1.33.0)**:
-  - Yapılandırılmış global hata yakalayıcı (`errorReporter.ts`) ve `ErrorBoundary` entegrasyonu; opsiyonel `VITE_ERROR_REPORTING_ENDPOINT` telemetrisi ve tek tıkla kopyalanabilir hata raporu.
-- [x] **Ranked & ELO Sistemi (Completed in v1.31.0)**:
-  - ELO-tabanlı sıralama sistemi (`Bronze`, `Silver`, `Gold`, `Platinum`, `Diamond`); Dereceli Lig liderlik tablosu (`LeaderboardModal.tsx`) ve profil ELO rozeti (`ProfileModal.tsx`).
-- [x] **Performans, Yeniden Bağlanma, Seyirci Modu, Etkileşimli Eğitim & Yeni Görünümler (Completed in v1.31.0)**:
-  - Grafik kalitesi önayarları (`auto`, `low`, `medium`, `high`) ve `prefers-reduced-motion` uyumluluğu.
-  - 8 saniyelik bağlantı kopma toleransı (`PEER_RECONNECTING`) ve `REQUEST_RESYNC` ile el/masa senkronizasyonu.
-  - Canlı Seyirci Modu (`isSpectator`), 4 adımlı Etkileşimli İlk Oyun Eğitimi (`InteractiveTutorialModal.tsx`), tarih tohumlu Günlük Meydan Okumalar (`DAILY_CHALLENGE_POOL`) ve 3 yeni masa teması (`neon_cyber`, `ottoman_palace`, `arctic_aurora`) + 3 yeni kart arkası (`ottoman_tughra`, `aurora_crystal`, `obsidian_flame`).
-- [x] **Sesli Sohbet (Voice Chat — Completed in v1.33.0)**:
-  - WebRTC peer-to-peer ses kanalı (`voiceChatManager.ts` + `VoiceChatBar.tsx`) ve mevcut oda sinyalleşmesi (`MP_VOICE_SIGNAL`).
-- [x] **Lonca / Guild Sistemi (Completed in v1.33.0)**:
-  - Lonca kurma/katılma (`guildManager.ts` + `GuildModal.tsx`), üye listesi, lonca XP sıralaması ve günlük lonca görevi.
+- [x] **Part 6 — Verification, Release & Git Push** (Completed in v1.42.0):
+  - Verify `npm run lint`, `npm test`, `npm run build`, and 2-tab multiplayer playtesting, then bump version, update `ROADMAP.md` & Discord changelog, and push to `origin/main`.
 
 ---
 
 ## 📜 Historical Release Archive (Summary)
+- **v1.42.0**: Wiped Firebase RTDB collections for a clean slate (`project-peeshtee`); synced `avatarThumb` (`customAvatarDataUrl`) across `friendNetwork.ts` presence and `FriendsModal.tsx` Explore/Online Players; added `151P` alongside `1 Hand (Tek El)` / `51P` / `101P` in Online Pişti lobby; and verified full lint, test suite (104 tests), and production build.
 - **v1.35.0**: Renamed the hub to Deckly (single constant in `src/config/brand.ts`); Pişti round scoring and dealing moved into `features/pisti/engine/roundFlow.ts`; one shared `FlyingCard3D` animation component now drives both Pişti and RENQ card flights; quests panel opens by default only on wide screens.
 - **v1.36.0**: Card motion engine rewritten from scratch (low slide with ease-out arrival, landing press and wobble, height-following shadows, wind-up on plays, slam sequence for Pişti, sweeps that wind up and whip away). Local storage keys renamed to `deckly_*` (old local profiles are intentionally dropped; clear Firebase test data with `npm run clean-db`).
 - **v1.37.0**: Cinematic motion engine v2 built on GSAP (`gsap`, `@gsap/react`) with a shared `src/motion` core (profiles for deal / play / sweep / jack / pişti slam / center reveal, tempo presets, quality presets, reduced motion). Cards now fly on deep arcs with mid-air flips, settle without wobble, and keep height-following CFD shadows; shuffle, cut, counting ceremony, RENQ and menu transitions all follow the same tempo and reduced-motion setting. Added a dev-only Motion Lab (`?motionlab=1`) with live duration/arc/pitch/bank/shadow sliders, FPS meter and JSON export, plus a "Reduce Motion" settings toggle.

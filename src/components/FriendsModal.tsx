@@ -679,7 +679,7 @@ export const FriendsModal: React.FC<FriendsModalProps> = ({
                         >
                           <AvatarBadge
                             avatarId={player.avatarId}
-                            customAvatarUrl={undefined}
+                            customAvatarUrl={player.avatarThumb || undefined}
                             size="md"
                           />
                           <div className="min-w-0">

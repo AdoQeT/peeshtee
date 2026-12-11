@@ -37,6 +37,7 @@ export interface OnlinePlayerPresence {
   friendCode: string;
   name: string;
   avatarId: string;
+  avatarThumb?: string | null;
   customTitle?: string;
   level?: number;
   status: 'menu' | 'lobby' | 'playing';
@@ -407,6 +408,7 @@ export class FriendNetwork {
       friendCode: profile.friendCode,
       name: profile.name,
       avatarId: profile.avatarId,
+      avatarThumb: profile.customAvatarDataUrl || null,
       customTitle: profile.customTitle || null,
       level: lvlInfo.level,
       status: this.currentStatus,

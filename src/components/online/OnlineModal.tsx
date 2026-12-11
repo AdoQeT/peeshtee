@@ -54,16 +54,28 @@ export const OnlineModal: React.FC<MultiplayerModalProps> = ({
   onClose,
   onHostLaunchMatch,
 }) => {
-  const [profile] = useState(getUserProfile);
+  const [profile, setProfile] = useState(getUserProfile);
   const [lang, setLang] = useState<Language>(getLanguage());
   const t = translations[lang];
 
   useEffect(() => onLanguageChange(setLang), []);
 
+  useEffect(() => {
+    if (isOpen) {
+      setProfile(getUserProfile());
+    }
+  }, [isOpen, userName, userAvatar]);
+
   const localPlayer = useMemo(() => {
     const avatarId = profile.avatarId || 'wolf';
+    const resolvedName =
+      profile.name && profile.name !== 'Guest'
+        ? profile.name
+        : userName && userName !== 'Oyuncu (Sen)'
+          ? userName
+          : profile.name || 'Guest';
     return {
-      name: profile.name || (userName === 'Oyuncu (Sen)' ? 'Player' : userName),
+      name: resolvedName,
       avatar: userAvatar || '😎',
       avatarId,
       customAvatarUrl: profile.customAvatarDataUrl,

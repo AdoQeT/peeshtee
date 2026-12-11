@@ -8,7 +8,9 @@ import {
   grantOwnerAccess,
   calculateLevel,
   getUserProfile,
-  getRankTierInfo
+  getRankTierInfo,
+  isGuestName,
+  claimUniqueFriendCode
 } from '../features/profile/profileManager';
 import { ACHIEVEMENTS } from '../features/progression/achievements';
 import { AvatarBadge } from './AvatarBadge';
@@ -133,15 +135,20 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
 
   const handleSave = () => {
     sound.playClick();
+    const cleanName = name.trim() || 'Guest';
     const updated: UserProfile = {
       ...profile,
-      name: name.trim() || 'Usta Oyuncu',
+      name: cleanName,
+      isGuest: isGuestName(cleanName),
       avatarId: selectedAvatarId,
       customAvatarDataUrl: customAvatarDataUrl,
       customTitle: customTitle.trim() || currentPreset.title
     };
     saveUserProfile(updated);
-    onUpdateProfile(updated);
+    if (!updated.isGuest) {
+      claimUniqueFriendCode(updated).catch(() => {});
+    }
+    onUpdateProfile(getUserProfile());
     onClose();
   };
 

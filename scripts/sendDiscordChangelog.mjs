@@ -33,13 +33,12 @@ if (!WEBHOOK_URL) {
 }
 
 const defaultBullets = [
-  '-fixed 2-tab matchmaking with per-instance room matching and live RTDB rules',
-  '-quick match Online Pisti now plays as a 1-hand single-round match',
-  '-unnamed accounts stay as Guest and are excluded from Firebase profiles and leaderboard',
-  '-wiped Firebase RTDB clean for a fresh start'
+  '-fixed saved profile names staying as Guest when entering matches',
+  '-fixed duplicate and extra match history entries with per-match deduplication',
+  '-restored first-visit profile creation screen with subtle Continue as Guest option'
 ].join('\n');
 
-const versionTitle = process.argv[2] || 'v1.43.1';
+const versionTitle = process.argv[2] || 'v1.43.2';
 const rawDescription = process.argv[3] || defaultBullets;
 
 const changelogDescription = rawDescription

@@ -1,8 +1,11 @@
-import React from 'react';
-import { Home, RotateCcw, Trophy } from 'lucide-react';
+import React, { useState } from 'react';
+import { Check, Home, RotateCcw, Trophy, UserPlus } from 'lucide-react';
 import { UnoPlayer } from '../uno/unoTypes';
 import { AvatarBadge } from '../../components/AvatarBadge';
 import { Language } from '../../utils/i18n';
+import { getUserProfile } from '../profile/profileManager';
+import { friendNetwork } from '../friends/friendNetwork';
+import { sound } from '../../core/audio/soundEngine';
 
 interface KromaRoundOverProps {
   isOpen: boolean;
@@ -25,7 +28,15 @@ export const KromaRoundOver: React.FC<KromaRoundOverProps> = ({
   onPlayAgain,
   onExitToMenu
 }) => {
+  const [sentNames, setSentNames] = useState<Set<string>>(new Set());
   if (!isOpen || !winner) return null;
+
+  const myProf = getUserProfile();
+  const lastMatch = myProf.matchHistory?.[0];
+  const hasFirstWinBonus = Boolean(
+    lastMatch?.firstWinBonus && Date.now() - lastMatch.date < 60_000
+  );
+  const onlinePlayers = friendNetwork.getOnlinePlayers();
 
   const isUserWinner = winner.id === players[0]?.id;
   const sorted = [...players].sort((a, b) => b.score - a.score);
@@ -51,15 +62,22 @@ export const KromaRoundOver: React.FC<KromaRoundOverProps> = ({
           </div>
           <h2 className="text-2xl font-black text-white tracking-tight">{heading}</h2>
           {typeof dpDelta === 'number' && (
-            <span
-              className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-black font-mono border ${
-                dpDelta >= 0
-                  ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40'
-                  : 'bg-rose-500/20 text-rose-300 border-rose-400/40'
-              }`}
-            >
-              {dpDelta >= 0 ? `+${dpDelta}` : dpDelta} DP
-            </span>
+            <div className="flex flex-wrap items-center justify-center gap-1.5">
+              <span
+                className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-black font-mono border ${
+                  dpDelta >= 0
+                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40'
+                    : 'bg-rose-500/20 text-rose-300 border-rose-400/40'
+                }`}
+              >
+                {dpDelta >= 0 ? `+${dpDelta}` : dpDelta} DP
+              </span>
+              {hasFirstWinBonus && (
+                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-400/20 text-amber-200 border border-amber-400/40">
+                  ★ {lang === 'en' ? 'First Win +15' : 'İlk Galibiyet +15'}
+                </span>
+              )}
+            </div>
           )}
         </div>
 
@@ -82,9 +100,39 @@ export const KromaRoundOver: React.FC<KromaRoundOverProps> = ({
                 />
                 <span className="text-sm font-bold text-white truncate">{p.name}</span>
               </div>
-              <span className="text-sm font-mono font-black text-amber-300">
-                {p.score}P
-              </span>
+              <div className="flex items-center gap-2">
+                {!p.isAI && p.id !== players[0]?.id && (() => {
+                  const alreadyFriend = myProf.friends?.some(
+                    (f) => f.name.toLowerCase() === p.name.toLowerCase()
+                  );
+                  const onlineMatch = onlinePlayers.find(
+                    (op) => op.name.toLowerCase() === p.name.toLowerCase()
+                  );
+                  if (alreadyFriend || !onlineMatch?.friendCode) return null;
+                  const sent = sentNames.has(p.name);
+                  return (
+                    <button
+                      type="button"
+                      disabled={sent}
+                      onClick={() => {
+                        sound.playClick();
+                        friendNetwork.sendFriendRequest({
+                          friendCode: onlineMatch.friendCode,
+                          name: onlineMatch.name
+                        });
+                        setSentNames((prev) => new Set(prev).add(p.name));
+                      }}
+                      title={lang === 'en' ? 'Add friend' : 'Arkadaş ekle'}
+                      className="w-7 h-7 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-400/35 text-emerald-300 flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      {sent ? <Check className="w-3.5 h-3.5" /> : <UserPlus className="w-3.5 h-3.5" />}
+                    </button>
+                  );
+                })()}
+                <span className="text-sm font-mono font-black text-amber-300">
+                  {p.score}P
+                </span>
+              </div>
             </div>
           ))}
         </div>

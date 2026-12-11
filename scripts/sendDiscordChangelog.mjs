@@ -33,12 +33,12 @@ if (!WEBHOOK_URL) {
 }
 
 const defaultBullets = [
-  '-rebuilt KROMA from scratch with a vibrant color-reactive 4P arena and orbital direction ring',
-  '-powered by Pisti FlyingCard3D WAAPI engine with zero-teleport card handoffs and chromatic shockwaves',
-  '-added tactile KromaColorWheel picker, DP victory modal, and 4P KROMA + 2-tab matchmaking smoke tests'
+  '-added monthly Season system with 50% soft DP reset and permanent tier badges on profiles',
+  '-added Daily First Win bonus (+15 DP and +60 XP) with post-match bonus badge',
+  '-added 1-click Add Friend button on Pisti and KROMA post-match screens'
 ].join('\n');
 
-const versionTitle = process.argv[2] || 'v1.46.0';
+const versionTitle = process.argv[2] || 'v1.47.0';
 const rawDescription = process.argv[3] || defaultBullets;
 
 const changelogDescription = rawDescription

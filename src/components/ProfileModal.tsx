@@ -343,6 +343,20 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                         ? activeProfile.customTitle || currentPreset.title
                         : customTitle || currentPreset.title}
                     </span>
+                    {activeProfile.seasonBadges && activeProfile.seasonBadges.length > 0 && (
+                      <div className="flex flex-wrap items-center justify-center sm:justify-start gap-1.5 mt-1.5">
+                        {activeProfile.seasonBadges.slice(0, 4).map((sb) => (
+                          <span
+                            key={sb.seasonId}
+                            title={`Sezon ${sb.seasonId} • ${sb.tier} (${sb.peakDp} DP)`}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/10 text-white/85 border border-white/15"
+                          >
+                            <span>{sb.badge}</span>
+                            <span>{sb.seasonId}</span>
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
 
                   {/* Level & XP Bar */}

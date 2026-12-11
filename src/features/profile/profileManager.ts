@@ -801,13 +801,42 @@ export function saveUserProfile(profile: UserProfile): void {
   }
 }
 
+export function calculateDpDelta(
+  isWin: boolean,
+  myScore: number,
+  opponentScore: number | undefined,
+  pistis: number,
+  doublePistis: number,
+  currentDp: number
+): number {
+  const diff = typeof opponentScore === 'number' ? Math.abs(myScore - opponentScore) : 12;
+  // Diminishing-returns margin factor so close games feel tense and blowouts stay balanced
+  const marginFactor = Math.min(14, Math.round(Math.sqrt(diff) * 1.4));
+  const pistiBonus = Math.min(6, pistis * 2 + doublePistis * 4);
+  // Subtle organic jitter (-1..+2) so identical score diffs don't yield robotic identical DP
+  const jitter = Math.floor(Math.random() * 4) - 1;
+
+  if (isWin) {
+    const rankDrag = Math.min(5, Math.floor(currentDp / 250));
+    const raw = 18 + marginFactor + pistiBonus - rankDrag + jitter;
+    return Math.max(14, Math.min(38, raw));
+  }
+
+  // Losses are asymmetric (smaller penalty than winner's gain) and cushioned by Pişti performance
+  const pistiCushion = Math.min(4, pistis + doublePistis * 2);
+  const rankStakes = Math.min(4, Math.floor(currentDp / 300));
+  const rawLoss = 10 + Math.round(marginFactor * 0.65) + rankStakes - pistiCushion + Math.min(1, jitter);
+  return -Math.max(8, Math.min(26, rawLoss));
+}
+
 export function recordMatchStats(
   isWin: boolean,
   score: number,
   pistis: number,
   doublePistis: number,
   isUno = false,
-  opponentName = 'Rakip'
+  opponentName = 'Rakip',
+  opponentScore?: number
 ): { xpEarned: number; dpDelta: number; newDp: number; newLevel: number; leveledUp: boolean } {
   const profile = getUserProfile();
   const existingHistory = profile.matchHistory || [];
@@ -854,9 +883,9 @@ export function recordMatchStats(
     profile.stats.recordPistiCount = matchTotalPistis;
   }
 
-  // Update DP (Deckly Points) starting from 0
+  // Update DP (Deckly Points) starting from 0 with asymmetric score-diff scaling
   const currentDp = typeof profile.elo === 'number' && profile.elo >= 0 ? profile.elo : 0;
-  const rawDelta = isWin ? 24 + Math.min(6, pistis * 2 + doublePistis * 4) : -15;
+  const rawDelta = calculateDpDelta(isWin, score, opponentScore, pistis, doublePistis, currentDp);
   const nextDp = Math.max(0, Math.min(10_000, currentDp + rawDelta));
   const actualDpDelta = nextDp - currentDp;
   profile.elo = nextDp;

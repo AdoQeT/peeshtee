@@ -97,28 +97,37 @@ export function useMultiplayerRoom({ userProfile, screen, playersRef }: UseMulti
     }
   }, []);
 
-  // Persist active multiplayer match state for recovery (sessionStorage + localStorage)
+  // Persist active multiplayer match state for 10s reconnect recovery (refreshed every 3s)
   useEffect(() => {
-    try {
-      if (
-        (screen === 'game' || screen === 'uno') &&
-        isMultiplayerGame &&
-        multiplayerManager.roomCode
-      ) {
-        const snapshot = JSON.stringify({
-          roomCode: multiplayerManager.roomCode,
-          screen,
-          seatIndex: myMultiplayerSeatRef.current,
-          isHost: isMultiplayerHostRef.current,
-          timestamp: Date.now()
-        });
-        localStorage.setItem('deckly_active_match', snapshot);
-        sessionStorage.setItem('deckly_active_match', snapshot);
-      } else if (screen === 'menu') {
-        localStorage.removeItem('deckly_active_match');
-        sessionStorage.removeItem('deckly_active_match');
-      }
-    } catch {}
+    const saveSnapshot = () => {
+      try {
+        if (
+          (screen === 'game' || screen === 'uno') &&
+          isMultiplayerGame &&
+          multiplayerManager.roomCode
+        ) {
+          const snapshot = JSON.stringify({
+            roomCode: multiplayerManager.roomCode,
+            screen,
+            seatIndex: myMultiplayerSeatRef.current,
+            isHost: isMultiplayerHostRef.current,
+            timestamp: Date.now()
+          });
+          localStorage.setItem('deckly_active_match', snapshot);
+          sessionStorage.setItem('deckly_active_match', snapshot);
+        } else if (screen === 'menu') {
+          localStorage.removeItem('deckly_active_match');
+          sessionStorage.removeItem('deckly_active_match');
+        }
+      } catch {}
+    };
+
+    saveSnapshot();
+    if ((screen === 'game' || screen === 'uno') && isMultiplayerGame) {
+      const iv = window.setInterval(saveSnapshot, 3000);
+      return () => window.clearInterval(iv);
+    }
+    return undefined;
   }, [screen, isMultiplayerGame]);
 
   // Synchronize browser URL on match start/exit
@@ -324,6 +333,7 @@ export interface UseMultiplayerEventsProps {
   >;
   setPeerReconnectingSeconds: React.Dispatch<React.SetStateAction<number | null>>;
   isMultiplayerGameRef: React.MutableRefObject<boolean>;
+  isGameOverRef?: React.MutableRefObject<boolean>;
   // Action callbacks
   onPlayRemoteCard: (targetLocalIdx: number, card: Card) => void;
   onCutDeckAndProceed: (cutIndex: number, overrideCutDeck?: Card[]) => void;
@@ -384,6 +394,7 @@ export function useMultiplayerEvents({
   setMatchAbortedInfo,
   setPeerReconnectingSeconds,
   isMultiplayerGameRef,
+  isGameOverRef,
   onPlayRemoteCard,
   onCutDeckAndProceed,
   onTriggerEmote,
@@ -537,8 +548,9 @@ export function useMultiplayerEvents({
         if (multiplayerManager.isHost && msg.senderPeerId) {
           const seatIdx = msg.seatIndex;
           const N = settingsRef.current.playerCount;
+          const hostLocalPlayers = playersRef.current;
           const targetLocalIdx = (seatIdx - myMultiplayerSeatRef.current + N) % N;
-          const seatHand = playersRef.current[targetLocalIdx]?.hand || [];
+          const seatHand = hostLocalPlayers[targetLocalIdx]?.hand || [];
           const visibleTable = tableCardsRef.current.filter(c => c.faceUp);
           const cardsToReveal = [...seatHand, ...visibleTable];
           if (cardsToReveal.length > 0) {
@@ -547,6 +559,91 @@ export function useMultiplayerEvents({
               cards: cardsToReveal
             });
           }
+
+          // Also send full state snapshot so a refreshed tab can rejoin mid-match seamlessly
+          if (hostLocalPlayers.length >= 2) {
+            const orientedForGuest = Array.from({ length: hostLocalPlayers.length }, (_, relIdx) => {
+              const absSeat = (seatIdx + relIdx) % hostLocalPlayers.length;
+              const hostIdx = (absSeat - myMultiplayerSeatRef.current + hostLocalPlayers.length) % hostLocalPlayers.length;
+              const p = hostLocalPlayers[hostIdx];
+              return {
+                id: p.id,
+                name: p.name,
+                isAI: p.isAI,
+                avatar: p.avatar,
+                avatarId: p.avatarId,
+                customAvatarUrl: p.customAvatarUrl,
+                hand: relIdx === 0
+                  ? p.hand.map(c => ({ ...c, faceUp: true }))
+                  : p.hand.map((c, ci) => ({
+                      id: c.id || `masked_${absSeat}_${ci}`,
+                      suit: 'spades' as const,
+                      value: 1 as const,
+                      symbol: '?',
+                      basePoints: 0,
+                      isSpecial: false,
+                      faceUp: false
+                    })),
+                collectedCount: p.collectedCards.length,
+                pistiCount: p.pistiCount,
+                doublePistiCount: p.doublePistiCount,
+                score: p.score,
+                roundScore: p.roundScore,
+                level: p.level
+              };
+            });
+            const currentTurnAbs = (myMultiplayerSeatRef.current + currentTurnRef.current) % hostLocalPlayers.length;
+            multiplayerManager.sendPrivate(msg.senderPeerId, {
+              type: 'MP_FULL_RESYNC',
+              seatIndex: seatIdx,
+              settings: settingsRef.current,
+              slots: activeMultiplayerSlotsRef.current || [],
+              players: orientedForGuest,
+              tableCards: tableCardsRef.current,
+              currentTurnSeat: currentTurnAbs
+            });
+          }
+        }
+      } else if (msg.type === 'MP_FULL_RESYNC') {
+        if (!multiplayerManager.isHost && Array.isArray(msg.players) && msg.players.length >= 2) {
+          setMyMultiplayerSeat(msg.seatIndex);
+          myMultiplayerSeatRef.current = msg.seatIndex;
+          setIsMultiplayerGame(true);
+          setIsMultiplayerHost(false);
+          setIsSpectator(false);
+          setActiveMultiplayerSlots(msg.slots || []);
+          activeMultiplayerSlotsRef.current = msg.slots || [];
+          const restoredPlayers: Player[] = msg.players.map(p => ({
+            id: p.id,
+            name: p.name,
+            isAI: p.isAI,
+            avatar: p.avatar,
+            avatarId: p.avatarId,
+            customAvatarUrl: p.customAvatarUrl,
+            hand: p.hand,
+            collectedCards: Array.from({ length: p.collectedCount }, (_, i) => ({
+              id: `restored_${p.id}_${i}`,
+              suit: 'spades' as const,
+              value: 1 as const,
+              symbol: '?',
+              basePoints: 0,
+              isSpecial: false,
+              faceUp: false
+            })),
+            pistiPairs: [],
+            pistiCount: p.pistiCount,
+            doublePistiCount: p.doublePistiCount,
+            score: p.score,
+            roundScore: p.roundScore,
+            level: p.level ?? 1
+          }));
+          playersRef.current = restoredPlayers;
+          setPlayers(restoredPlayers);
+          tableCardsRef.current = msg.tableCards || [];
+          setTableCards(msg.tableCards || []);
+          setPeerReconnectingSeconds(null);
+          setIsMultiplayerOpen(false);
+          setScreen('game');
         }
       } else if (msg.type === 'MP_NEXT_ROUND') {
         if (!multiplayerManager.isHost) {
@@ -748,6 +845,8 @@ export function useMultiplayerEvents({
       } else if (msg.type === 'MP_MATCH_ABORTED') {
         if (!isMultiplayerGameRef.current) return;
         if (msg.gameType && msg.gameType !== 'pisti') return;
+        // Ignore post-match departures so finished games never record a phantom win
+        if (isGameOverRef?.current) return;
         setPeerReconnectingSeconds(null);
         const reason: 'surrender' | 'disconnect' = msg.reason === 'disconnect' ? 'disconnect' : 'surrender';
         setMatchAbortedInfo({

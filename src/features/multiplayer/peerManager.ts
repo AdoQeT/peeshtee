@@ -184,6 +184,29 @@ export type MultiplayerEvent =
       senderPeerId?: string;
     }
   | {
+      type: 'MP_FULL_RESYNC';
+      seatIndex: number;
+      settings: GameSettings;
+      slots: LobbyPlayerSlot[];
+      players: Array<{
+        id: string;
+        name: string;
+        isAI: boolean;
+        avatar: string;
+        avatarId?: string;
+        customAvatarUrl?: string;
+        hand: Card[];
+        collectedCount: number;
+        pistiCount: number;
+        doublePistiCount: number;
+        score: number;
+        roundScore: number;
+        level?: number;
+      }>;
+      tableCards: Card[];
+      currentTurnSeat: number;
+    }
+  | {
       type: 'MP_CHAT_MESSAGE';
       id?: string;
       senderName: string;
@@ -711,6 +734,33 @@ export class MultiplayerManager {
     });
   }
 
+  public async reconnectToRoom(code: string): Promise<{ success: boolean }> {
+    this.disconnect();
+    this.isHost = false;
+    this.roomCode = this.normalizeCode(code);
+    this.roomToken = '';
+    this.seq = 0;
+    this.isConnected = false;
+
+    await ensureFirebaseAuth().catch(() => {});
+    try {
+      const snap: DataSnapshot = await get(ref(rtdb, `rooms/${this.roomCode}/meta`));
+      if (!snap.exists()) return { success: false };
+      const meta = snap.val();
+      if (meta?.active === false) return { success: false };
+      if (meta?.roomToken) this.roomToken = meta.roomToken;
+    } catch {
+      return { success: false };
+    }
+
+    this.setupLocalBuses(this.roomCode);
+    await this.setupFirebaseRoom(this.roomCode);
+    this.isConnected = true;
+    this.isMatchStarted = true;
+    this.startHeartbeat();
+    return { success: true };
+  }
+
   private startHeartbeat() {
     if (this.heartbeatTimer) window.clearInterval(this.heartbeatTimer);
     this.lastRemoteMessageTime = Date.now();
@@ -730,19 +780,19 @@ export class MultiplayerManager {
 
         if (this.isConnected) {
           const elapsed = Date.now() - this.lastRemoteMessageTime;
-          // Grace period if no packet or presence received
-          if (elapsed > 4500 && elapsed <= 9000) {
+          // 10-second reconnect grace period (2s..12s)
+          if (elapsed > 2000 && elapsed <= 12000) {
             this.isPeerReconnecting = true;
-            const secondsLeft = Math.max(1, Math.ceil((9000 - elapsed) / 1000));
+            const secondsLeft = Math.max(1, Math.ceil((12000 - elapsed) / 1000));
             this.dispatch({ type: 'PEER_RECONNECTING', secondsLeft });
-          } else if (elapsed > 9000) {
+          } else if (elapsed > 12000) {
             this.isConnected = false;
             this.isPeerReconnecting = false;
             this.dispatch({ type: 'PEER_DISCONNECTED', peerId: this.instanceId });
           }
         }
       }
-    }, 3000);
+    }, 1500);
   }
 
   private handleRawIncoming(rawEnvelope: unknown, channel: 'public' | 'private' = 'public') {

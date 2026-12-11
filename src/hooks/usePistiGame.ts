@@ -1723,7 +1723,8 @@ export function usePistiGame({
             userSideAggregate.pistiCount,
             userSideAggregate.doublePistiCount,
             false,
-            oppName
+            oppName,
+            newOppScore
           );
           setUserProfile(getUserProfile());
           friendNetwork.announcePresence();
@@ -2263,8 +2264,8 @@ export function usePistiGame({
 
     if (isMultiplayerGameRef.current) {
       const isSpectatorNow = Boolean(isSpectatorRef?.current);
-      const isAlreadyOver = Boolean(roundScores?.isGameOver);
-      if (!isSpectatorNow && roundScores && !isAlreadyOver && !matchStatsRecordedRef.current && playersRef.current.length >= 2) {
+      const isAlreadyOver = Boolean(roundScores?.isGameOver || matchStatsRecordedRef.current);
+      if (!isSpectatorNow && roundScores && !isAlreadyOver && playersRef.current.length >= 2) {
         matchStatsRecordedRef.current = true;
         const uScore = playersRef.current[0].score;
         const oScore = playersRef.current[1].score;
@@ -2276,7 +2277,8 @@ export function usePistiGame({
           playersRef.current[0].pistiCount || 0,
           playersRef.current[0].doublePistiCount || 0,
           false,
-          oppName
+          oppName,
+          oScore
         );
         setUserProfile(getUserProfile());
         friendNetwork.announcePresence();

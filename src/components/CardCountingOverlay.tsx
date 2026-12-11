@@ -19,7 +19,7 @@ import { CardFrontSurface, CardBackSurface } from './CardView';
 import { AvatarBadge } from './AvatarBadge';
 import { DetailedRoundScore } from '../core/rules';
 import type { TableDomRefs } from './TableSurface';
-import { RotateCcw, ArrowRight, Trophy } from 'lucide-react';
+import { RotateCcw, ArrowRight, Trophy, Home } from 'lucide-react';
 import { getLanguage, onLanguageChange, translations, Language } from '../utils/i18n';
 import { sound } from '../core/audio/soundEngine';
 import { motion } from '../motion/config';
@@ -337,6 +337,7 @@ interface Props {
   slotsReadiness?: { seatIndex: number; name: string; isReady: boolean }[];
   onNextRound?: () => void;
   onRestartGame?: () => void;
+  onExitToMenu?: () => void;
   onToggleReady?: () => void;
   onSkipCounting?: () => void;
   onCountProgress?: (userCounted: number, oppCounted: number) => void;
@@ -362,6 +363,7 @@ export const CardCountingOverlay: React.FC<Props> = ({
   slotsReadiness = [],
   onNextRound,
   onRestartGame,
+  onExitToMenu,
   onToggleReady,
   onSkipCounting: _onSkipCounting,
   onCountProgress,
@@ -1095,6 +1097,17 @@ export const CardCountingOverlay: React.FC<Props> = ({
                       <span>{t.newMatch}</span>
                     </button>
                   )
+                )}
+
+                {onExitToMenu && (
+                  <button
+                    type="button"
+                    onClick={onExitToMenu}
+                    className="w-full py-2 rounded-2xl text-xs font-bold bg-white/10 hover:bg-white/15 border border-white/15 text-slate-200 hover:text-white transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+                  >
+                    <Home className="w-3.5 h-3.5" />
+                    <span>{lang === 'en' ? 'Main Menu' : lang === 'de' ? 'Hauptmenü' : lang === 'es' ? 'Menú Principal' : 'Ana Menü'}</span>
+                  </button>
                 )}
               </div>
             ) : isMultiplayer ? (

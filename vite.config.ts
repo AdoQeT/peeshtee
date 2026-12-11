@@ -23,6 +23,11 @@ export default defineConfig({
   },
   server: {
     port: 5173,
-    host: true
+    host: true,
+    watch: {
+      // Large archives/backups dropped into the repo folder must never be watched:
+      // a locked .rar/.zip makes chokidar crash the dev server with EBUSY.
+      ignored: ['**/*.rar', '**/*.zip', '**/*.7z', '**/*.bak', '**/dist/**']
+    }
   }
 })

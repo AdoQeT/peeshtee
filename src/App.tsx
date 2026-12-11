@@ -46,9 +46,6 @@ const FriendsModal = lazy(() =>
 const WelcomeModal = lazy(() =>
   import('./components/WelcomeModal').then(m => ({ default: m.WelcomeModal }))
 );
-const GuildModal = lazy(() =>
-  import('./components/GuildModal').then(m => ({ default: m.GuildModal }))
-);
 const TableAtelierModal = lazy(() =>
   import('./components/menu/TableAtelierModal').then(m => ({ default: m.TableAtelierModal }))
 );
@@ -161,7 +158,6 @@ export default function App() {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [inspectedProfile, setInspectedProfile] = useState<UserProfile | null>(null);
   const [isFriendsOpen, setIsFriendsOpen] = useState(false);
-  const [isGuildOpen, setIsGuildOpen] = useState(false);
   const [isAtelierOpen, setIsAtelierOpen] = useState(false);
   const [isWelcomeOpen, setIsWelcomeOpen] = useState(false);
   const [activeMatchRecovery, setActiveMatchRecovery] = useState<string | null>(null);
@@ -820,7 +816,6 @@ export default function App() {
           onOpenRules={() => setIsRulesOpen(true)}
           onOpenSettings={() => setIsSettingsOpen(true)}
           onOpenProfile={() => { setUserProfile(getUserProfile()); setIsProfileOpen(true); }}
-          onOpenGuild={() => setIsGuildOpen(true)}
           onOpenAtelier={() => setIsAtelierOpen(true)}
           onOpenFriends={() => setIsFriendsOpen(prev => !prev)}
           isFriendsOpen={isFriendsOpen}
@@ -1222,17 +1217,6 @@ export default function App() {
               setIsProfileOpen(false);
               setInspectedProfile(null);
             }}
-          />
-        </Suspense>
-      )}
-
-      {/* Guild / Lonca Modal */}
-      {isGuildOpen && (
-        <Suspense fallback={null}>
-          <GuildModal
-            isOpen={isGuildOpen}
-            userProfile={userProfile}
-            onClose={() => setIsGuildOpen(false)}
           />
         </Suspense>
       )}

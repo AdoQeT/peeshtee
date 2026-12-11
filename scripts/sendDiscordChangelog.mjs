@@ -33,12 +33,12 @@ if (!WEBHOOK_URL) {
 }
 
 const defaultBullets = [
-  '-added monthly Season system with 50% soft DP reset and permanent tier badges on profiles',
-  '-added Daily First Win bonus (+15 DP and +60 XP) with post-match bonus badge',
-  '-added 1-click Add Friend button on Pisti and KROMA post-match screens'
+  '-removed legacy UNO component files and dead Guild modal wiring',
+  '-modernized Leaderboard and Profile modals with live Season countdown',
+  '-added KROMA 15s online turn timer, KROMA! shout with +2 penalty, rank badges & quick emotes'
 ].join('\n');
 
-const versionTitle = process.argv[2] || 'v1.47.0';
+const versionTitle = process.argv[2] || 'v1.48.0';
 const rawDescription = process.argv[3] || defaultBullets;
 
 const changelogDescription = rawDescription

@@ -33,12 +33,12 @@ if (!WEBHOOK_URL) {
 }
 
 const defaultBullets = [
-  '-removed legacy UNO component files and dead Guild modal wiring',
-  '-modernized Leaderboard and Profile modals with live Season countdown',
-  '-added KROMA 15s online turn timer, KROMA! shout with +2 penalty, rank badges & quick emotes'
+  '-deleted dead Guild files and simplified live Firebase RTDB rules',
+  '-added Pisti/KROMA win-rate split and 15-match SVG DP trend sparkline in Profile',
+  '-added KROMA opening deal flights, online VoiceChatBar, and npm run test:e2e smoke suite'
 ].join('\n');
 
-const versionTitle = process.argv[2] || 'v1.48.0';
+const versionTitle = process.argv[2] || 'v1.49.0';
 const rawDescription = process.argv[3] || defaultBullets;
 
 const changelogDescription = rawDescription

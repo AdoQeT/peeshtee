@@ -8,6 +8,7 @@ import { sortUnoCardsByColor, formatCardName } from '../uno/unoFormatters';
 import { UnoCardView, UnoCardBack } from '../../components/UnoCardView';
 import { AvatarBadge } from '../../components/AvatarBadge';
 import { AmbientParticles } from '../../components/AmbientParticles';
+import { VoiceChatBar } from '../../components/VoiceChatBar';
 import { getUserProfile, recordMatchStats, getRankTierInfo } from '../profile/profileManager';
 import { checkAndUnlockAchievements } from '../progression/achievements';
 import { getLanguage, onLanguageChange, Language, getRandomBotNames } from '../../utils/i18n';
@@ -272,6 +273,43 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
       setActiveColor(initialColor);
       setCurrentTurn(isMultiplayer ? (0 - mySeatIndex + 4) % 4 : 0);
       sound.playCardDeal();
+
+      // Opening fast deal choreography: 3 visual waves to all 4 seats (12 crisp WAAPI flights)
+      const cx = typeof window !== 'undefined' ? window.innerWidth / 2 : 600;
+      const cy = typeof window !== 'undefined' ? window.innerHeight / 2 : 400;
+      const origin = getRectCenter(drawElRef.current, cx - 80, cy);
+      for (let w = 0; w < 3; w++) {
+        for (let s = 0; s < 4; s++) {
+          const stepIdx = w * 4 + s;
+          const sampleCard = dealtPlayers[s]?.hand[w] || initialDiscard;
+          if (!sampleCard) continue;
+          schedule(() => {
+            const target = getSeatPos(s);
+            const fid = `open-deal-${stepIdx}-${Date.now()}`;
+            setFlights((prev) => [
+              ...prev,
+              {
+                id: fid,
+                card: sampleCard,
+                startX: origin.x,
+                startY: origin.y,
+                targetX: target.x,
+                targetY: target.y,
+                startRotation: -6,
+                targetRotation: s === 1 ? -90 : s === 3 ? 90 : 0,
+                startFaceUp: false,
+                endFaceUp: s === 0,
+                motionType: 'deal',
+                duration: 240,
+                arcHeight: 26,
+                onComplete: () => {
+                  setFlights((prev) => prev.filter((f) => f.id !== fid));
+                }
+              }
+            ]);
+          }, stepIdx * 42);
+        }
+      }
     },
     [clearAllTimers, isMultiplayer, mySeatIndex, mpSlots]
   );
@@ -761,18 +799,21 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            const next = !soundOn;
-            sound.setEnabled(next);
-            setSoundOn(next);
-          }}
-          aria-label="Toggle sound"
-          className="w-9 h-9 rounded-xl bg-black/45 hover:bg-black/65 border border-white/10 flex items-center justify-center text-white/80 backdrop-blur-md transition-colors cursor-pointer"
-        >
-          {soundOn ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4 text-white/40" />}
-        </button>
+        <div className="flex items-center gap-2">
+          {isMultiplayer && !isSpectator && <VoiceChatBar isMultiplayer={true} />}
+          <button
+            type="button"
+            onClick={() => {
+              const next = !soundOn;
+              sound.setEnabled(next);
+              setSoundOn(next);
+            }}
+            aria-label="Toggle sound"
+            className="w-9 h-9 rounded-xl bg-black/45 hover:bg-black/65 border border-white/10 flex items-center justify-center text-white/80 backdrop-blur-md transition-colors cursor-pointer"
+          >
+            {soundOn ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4 text-white/40" />}
+          </button>
+        </div>
       </header>
 
       {/* 3 Opponent Perimeter Seats (4P Arena) */}

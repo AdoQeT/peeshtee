@@ -1,12 +1,11 @@
-﻿import { leaveGuild } from '../features/guild/guildManager';
-import { BRAND_NAME } from '../config/brand';
+﻿import { BRAND_NAME } from '../config/brand';
 import { useEscapeKey } from '../hooks/useEscapeKey';
 import React, { useState } from 'react';
 import { X, Volume2, VolumeX, Sliders, Activity, Sparkles, Trophy, Bot, Flame, Globe, ShieldCheck, Download, Trash2, Cpu } from 'lucide-react';
 import { GameSettings, AIDifficulty, AmbienceType, GraphicsQuality } from '../types/game';
 import { sound } from '../core/audio/soundEngine';
 import { getLanguage, setLanguage, Language, translations } from '../utils/i18n';
-import { getUserProfile, exportUserDataAsJson, deleteAccountAndRemoteData, UserProfile } from '../features/profile/profileManager';
+import { exportUserDataAsJson, deleteAccountAndRemoteData, UserProfile } from '../features/profile/profileManager';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -624,8 +623,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         onClick={async () => {
                           setIsDeletingAccount(true);
                           sound.playClick();
-                          // Leave the guild first: the rules need the profile record to authorise it.
-                          await leaveGuild(getUserProfile());
                           const fresh = await deleteAccountAndRemoteData();
                           setIsDeletingAccount(false);
                           setConfirmDeleteOpen(false);

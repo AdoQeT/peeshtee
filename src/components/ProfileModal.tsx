@@ -571,7 +571,53 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                   </p>
                 </div>
               ) : (
-                <div className="space-y-2">
+                <div className="space-y-3">
+                  {/* Mini DP Trend Sparkline + Mode Split */}
+                  {(() => {
+                    const recent = activeProfile.matchHistory.slice(0, 15).reverse();
+                    const deltas = recent.map((r) => (typeof r.dpDelta === 'number' ? r.dpDelta : r.result === 'win' ? 20 : -12));
+                    let acc = 0;
+                    const points = [0, ...deltas.map((d) => { acc = Math.max(0, acc + d); return acc; })];
+                    const maxP = Math.max(20, ...points);
+                    const minP = Math.min(0, ...points);
+                    const span = Math.max(1, maxP - minP);
+                    const poly = points
+                      .map((v, i) => `${(i / Math.max(1, points.length - 1)) * 220},${42 - ((v - minP) / span) * 34}`)
+                      .join(' ');
+                    const pistiPlayed = activeProfile.stats.matchesPlayed || 0;
+                    const pistiWr = pistiPlayed > 0 ? Math.round(((activeProfile.stats.wins || 0) / pistiPlayed) * 100) : 0;
+                    const kromaPlayed = activeProfile.stats.unoMatchesPlayed || 0;
+                    const kromaWr = kromaPlayed > 0 ? Math.round(((activeProfile.stats.unoWins || 0) / kromaPlayed) * 100) : 0;
+                    return (
+                      <div className="p-3.5 rounded-2xl bg-white/[0.03] border border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3">
+                        <div className="flex items-center gap-4 text-xs">
+                          <div>
+                            <span className="text-white/45 block text-[10px] uppercase">Pişti WR</span>
+                            <span className="font-bold text-emerald-300 font-mono">%{pistiWr} ({pistiPlayed})</span>
+                          </div>
+                          <div>
+                            <span className="text-white/45 block text-[10px] uppercase">KROMA WR</span>
+                            <span className="font-bold text-sky-300 font-mono">%{kromaWr} ({kromaPlayed})</span>
+                          </div>
+                        </div>
+                        <div className="flex flex-col items-end">
+                          <span className="text-[10px] text-white/45 uppercase mb-1">Son 15 Maç DP Trendi</span>
+                          <svg width="220" height="46" viewBox="0 0 220 46" className="overflow-visible">
+                            <polyline
+                              fill="none"
+                              stroke="#34d399"
+                              strokeWidth="2.2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              points={poly}
+                            />
+                          </svg>
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  <div className="space-y-2">
                   {activeProfile.matchHistory.map(record => {
                     const isWin = record.result === 'win';
                     return (
@@ -646,6 +692,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                       </div>
                     );
                   })}
+                  </div>
                 </div>
               )}
             </div>

@@ -89,22 +89,6 @@
         }
       }
     },
-    "guilds": {
-      ".read": "auth != null",
-      ".indexOn": [
-        "totalXp"
-      ],
-      "$code": {
-        ".write": "auth != null && ((!data.exists() && newData.exists() && root.child('profiles/' + newData.child('leaderCode').val() + '/ownerUid').val() === auth.uid) || (data.exists() && root.child('profiles/' + data.child('leaderCode').val() + '/ownerUid').val() === auth.uid))",
-        ".validate": "newData.hasChildren(['code', 'name', 'tag', 'leaderCode']) && newData.child('code').val() === $code && newData.child('name').isString() && newData.child('name').val().length <= 32 && newData.child('tag').isString() && newData.child('tag').val().length <= 6 && (!data.exists() || newData.child('leaderCode').val() === data.child('leaderCode').val())",
-        "members": {
-          "$friendCode": {
-            ".write": "auth != null && root.child('guilds/' + $code).exists() && root.child('profiles/' + $friendCode + '/ownerUid').val() === auth.uid",
-            ".validate": "newData.hasChildren(['friendCode', 'name', 'role', 'xp']) && newData.child('friendCode').val() === $friendCode && newData.child('name').isString() && newData.child('name').val().length <= 40 && newData.child('xp').isNumber() && newData.child('xp').val() >= 0 && newData.child('xp').val() <= 10000000 && (newData.child('role').val() === 'member' || (newData.child('role').val() === 'leader' && newData.parent().parent().child('leaderCode').val() === $friendCode))"
-          }
-        }
-      }
-    },
     "publicRooms": {
       "$bucket": {
         ".read": "auth != null",

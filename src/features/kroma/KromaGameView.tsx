@@ -1,0 +1,945 @@
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { ArrowLeft, Volume2, VolumeX, RotateCw, RotateCcw, Flame, Sparkles } from 'lucide-react';
+import confetti from 'canvas-confetti';
+import { UnoCard, UnoColor, UnoPlayer } from '../uno/unoTypes';
+import { createUnoDeck, shuffleUnoDeck, dealUnoGame } from '../uno/unoDeck';
+import { canPlayUnoCard, calculateUnoHandPoints, getBotUnoPlay } from '../uno/unoRules';
+import { sortUnoCardsByColor, formatCardName } from '../uno/unoFormatters';
+import { UnoCardView, UnoCardBack } from '../../components/UnoCardView';
+import { AvatarBadge } from '../../components/AvatarBadge';
+import { AmbientParticles } from '../../components/AmbientParticles';
+import { getUserProfile, recordMatchStats } from '../profile/profileManager';
+import { checkAndUnlockAchievements } from '../progression/achievements';
+import { getLanguage, onLanguageChange, Language, getRandomBotNames } from '../../utils/i18n';
+import { sound } from '../../core/audio/soundEngine';
+import { multiplayerManager, LobbyPlayerSlot } from '../multiplayer/peerManager';
+import { friendNetwork } from '../friends/friendNetwork';
+import { KROMA_THEMES, getKromaColorLabel } from './kromaTheme';
+import { KromaFlight, KromaFlightLayer, KromaShockwave } from './KromaFlightLayer';
+import { KromaSeat } from './KromaSeat';
+import { KromaColorWheel } from './KromaColorWheel';
+import { KromaRoundOver } from './KromaRoundOver';
+
+export interface UnoGameViewProps {
+  onExitToMenu: () => void;
+  playerCount?: number;
+  targetScore?: number;
+  isMultiplayer?: boolean;
+  isHost?: boolean;
+  mySeatIndex?: number;
+  isSpectator?: boolean;
+  graphicsQuality?: 'auto' | 'low' | 'medium' | 'high';
+  mpSlots?: LobbyPlayerSlot[];
+  seedCards?: UnoCard[];
+}
+
+interface DiscardItem {
+  card: UnoCard;
+  rotation: number;
+  offsetX: number;
+  offsetY: number;
+}
+
+const BOT_AVATARS = ['lion', 'eagle', 'cyber_samurai', 'dayi', 'queen', 'wizard'];
+
+function buildFourPlayers(
+  profile: ReturnType<typeof getUserProfile>,
+  isMultiplayer: boolean,
+  mySeatIndex: number,
+  mpSlots?: LobbyPlayerSlot[]
+): UnoPlayer[] {
+  const botNames = getRandomBotNames(3);
+  if (isMultiplayer && mpSlots && mpSlots.length >= 2) {
+    const total = 4;
+    return Array.from({ length: total }, (_, relIdx) => {
+      const absSeat = (mySeatIndex + relIdx) % total;
+      const slot = mpSlots.find((s) => s.seatIndex === absSeat);
+      if (slot) {
+        return {
+          id: slot.peerId || `seat-${absSeat}`,
+          name: slot.name,
+          avatarId: slot.avatarId || 'wolf',
+          customAvatarUrl: slot.customAvatarUrl,
+          isAI: Boolean(slot.isAI),
+          hand: [],
+          score: 0,
+          hasCalledUno: false
+        };
+      }
+      return {
+        id: `bot-${relIdx}`,
+        name: botNames[(relIdx - 1 + 3) % 3] || `Bot ${relIdx}`,
+        avatarId: BOT_AVATARS[relIdx % BOT_AVATARS.length],
+        isAI: true,
+        hand: [],
+        score: 0,
+        hasCalledUno: false
+      };
+    });
+  }
+
+  return [
+    {
+      id: profile.id,
+      name: profile.name || 'Guest',
+      avatarId: profile.avatarId || 'wolf',
+      customAvatarUrl: profile.customAvatarDataUrl,
+      isAI: false,
+      hand: [],
+      score: 0,
+      hasCalledUno: false
+    },
+    ...botNames.map((bName, i) => ({
+      id: `kroma-bot-${i + 1}`,
+      name: bName,
+      avatarId: BOT_AVATARS[i % BOT_AVATARS.length],
+      isAI: true,
+      hand: [],
+      score: 0,
+      hasCalledUno: false
+    }))
+  ];
+}
+
+function getRectCenter(el: HTMLElement | null, fallbackX: number, fallbackY: number) {
+  if (!el) return { x: fallbackX, y: fallbackY };
+  const r = el.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+}
+
+export const KromaGameView: React.FC<UnoGameViewProps> = ({
+  onExitToMenu,
+  isMultiplayer = false,
+  isHost = true,
+  mySeatIndex = 0,
+  isSpectator = false,
+  graphicsQuality = 'auto',
+  mpSlots,
+  seedCards
+}) => {
+  const [lang, setLang] = useState<Language>(getLanguage());
+  const [soundOn, setSoundOn] = useState(sound.isEnabled());
+  useEffect(() => onLanguageChange(setLang), []);
+
+  const [players, setPlayers] = useState<UnoPlayer[]>(() =>
+    buildFourPlayers(getUserProfile(), isMultiplayer, mySeatIndex, mpSlots)
+  );
+  const [drawPile, setDrawPile] = useState<UnoCard[]>([]);
+  const [discardStack, setDiscardStack] = useState<DiscardItem[]>([]);
+  const [activeColor, setActiveColor] = useState<UnoColor>('blue');
+  const [direction, setDirection] = useState<1 | -1>(1);
+  const [currentTurn, setCurrentTurn] = useState<number>(0);
+  const [pendingPenalty, setPendingPenalty] = useState<number>(0);
+  const [isRoundOver, setIsRoundOver] = useState(false);
+  const [winner, setWinner] = useState<UnoPlayer | null>(null);
+  const [lastDpDelta, setLastDpDelta] = useState<number | null>(null);
+  const [isLocked, setIsLocked] = useState(false);
+  const [pendingWildCard, setPendingWildCard] = useState<{
+    card: UnoCard;
+    startPos: { x: number; y: number };
+  } | null>(null);
+  const [flights, setFlights] = useState<KromaFlight[]>([]);
+  const [shockwaves, setShockwaves] = useState<KromaShockwave[]>([]);
+  const [inFlightIds, setInFlightIds] = useState<Set<string>>(new Set());
+  const [callout, setCallout] = useState<{ text: string; colorHex: string; key: number } | null>(null);
+  const [bubbles, setBubbles] = useState<Record<number, string>>({});
+
+  // Live refs for async callbacks & multiplayer
+  const playersRef = useRef(players);
+  playersRef.current = players;
+  const drawPileRef = useRef(drawPile);
+  drawPileRef.current = drawPile;
+  const discardRef = useRef(discardStack);
+  discardRef.current = discardStack;
+  const activeColorRef = useRef(activeColor);
+  activeColorRef.current = activeColor;
+  const directionRef = useRef(direction);
+  directionRef.current = direction;
+  const currentTurnRef = useRef(currentTurn);
+  currentTurnRef.current = currentTurn;
+  const pendingPenaltyRef = useRef(pendingPenalty);
+  pendingPenaltyRef.current = pendingPenalty;
+  const isRoundOverRef = useRef(isRoundOver);
+  isRoundOverRef.current = isRoundOver;
+  const isLockedRef = useRef(isLocked);
+  isLockedRef.current = isLocked;
+  const matchRecordedRef = useRef(false);
+  const timersRef = useRef<number[]>([]);
+
+  // DOM anchors for zero-teleport flights
+  const discardElRef = useRef<HTMLDivElement | null>(null);
+  const drawElRef = useRef<HTMLDivElement | null>(null);
+  const userHandElRef = useRef<HTMLDivElement | null>(null);
+  const seatElRefs = useRef<Record<number, HTMLDivElement | null>>({});
+  const handCardRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+
+  const schedule = useCallback((fn: () => void, ms: number) => {
+    const id = window.setTimeout(() => {
+      timersRef.current = timersRef.current.filter((t) => t !== id);
+      fn();
+    }, ms);
+    timersRef.current.push(id);
+    return id;
+  }, []);
+
+  const clearAllTimers = useCallback(() => {
+    timersRef.current.forEach((id) => window.clearTimeout(id));
+    timersRef.current = [];
+  }, []);
+
+  useEffect(() => () => clearAllTimers(), [clearAllTimers]);
+
+  const showCallout = useCallback(
+    (text: string, colorHex: string) => {
+      setCallout({ text, colorHex, key: Date.now() });
+      schedule(() => setCallout(null), 1350);
+    },
+    [schedule]
+  );
+
+  const showBubble = useCallback(
+    (seatIdx: number, text: string) => {
+      setBubbles((prev) => ({ ...prev, [seatIdx]: text }));
+      schedule(() => {
+        setBubbles((prev) => {
+          const next = { ...prev };
+          delete next[seatIdx];
+          return next;
+        });
+      }, 2000);
+    },
+    [schedule]
+  );
+
+  const spawnShockwave = useCallback(
+    (x: number, y: number, colorHex: string, large = false) => {
+      const id = `sw-${Date.now()}-${Math.random()}`;
+      setShockwaves((prev) => [...prev, { id, x, y, colorHex, large }]);
+      schedule(() => {
+        setShockwaves((prev) => prev.filter((s) => s.id !== id));
+      }, 620);
+    },
+    [schedule]
+  );
+
+  const getSeatPos = useCallback((seatIdx: number) => {
+    const cx = typeof window !== 'undefined' ? window.innerWidth / 2 : 600;
+    const cy = typeof window !== 'undefined' ? window.innerHeight / 2 : 400;
+    if (seatIdx === 0) return getRectCenter(userHandElRef.current, cx, cy + 220);
+    return getRectCenter(
+      seatElRefs.current[seatIdx] || null,
+      seatIdx === 1 ? cx + 320 : seatIdx === 3 ? cx - 320 : cx,
+      seatIdx === 2 ? 100 : cy
+    );
+  }, []);
+
+  // Initialize / deal a new 4-player KROMA round
+  const startNewRound = useCallback(
+    (customDeck?: UnoCard[]) => {
+      clearAllTimers();
+      matchRecordedRef.current = false;
+      setIsRoundOver(false);
+      setWinner(null);
+      setLastDpDelta(null);
+      setPendingWildCard(null);
+      setPendingPenalty(0);
+      setDirection(1);
+      setFlights([]);
+      setInFlightIds(new Set());
+      setIsLocked(false);
+
+      const deckToUse = customDeck && customDeck.length >= 35 ? [...customDeck] : shuffleUnoDeck(createUnoDeck());
+      const { hands, remainingDeck, initialDiscard, initialColor } = dealUnoGame(deckToUse, 4);
+
+      const basePlayers = buildFourPlayers(getUserProfile(), isMultiplayer, mySeatIndex, mpSlots);
+      const dealtPlayers = basePlayers.map((p, relIdx) => {
+        const absIdx = isMultiplayer ? (mySeatIndex + relIdx) % 4 : relIdx;
+        const myHand = hands[absIdx] || [];
+        return {
+          ...p,
+          hand: relIdx === 0 ? sortUnoCardsByColor(myHand) : myHand,
+          hasCalledUno: false
+        };
+      });
+
+      setPlayers(dealtPlayers);
+      setDrawPile(remainingDeck);
+      setDiscardStack(initialDiscard ? [{ card: initialDiscard, rotation: -3, offsetX: 0, offsetY: 0 }] : []);
+      setActiveColor(initialColor);
+      setCurrentTurn(isMultiplayer ? (0 - mySeatIndex + 4) % 4 : 0);
+      sound.playCardDeal();
+    },
+    [clearAllTimers, isMultiplayer, mySeatIndex, mpSlots]
+  );
+
+  useEffect(() => {
+    startNewRound(seedCards);
+    friendNetwork.setStatus('playing', multiplayerManager.roomCode || undefined, 'uno');
+    return () => {
+      friendNetwork.setStatus('menu', undefined);
+    };
+  }, [startNewRound, seedCards]);
+
+  // Refill draw pile from discard stack if low
+  const ensureDrawCards = useCallback((needed: number): UnoCard[] => {
+    let pile = [...drawPileRef.current];
+    if (pile.length < needed && discardRef.current.length > 1) {
+      const top = discardRef.current[0];
+      const recycled = shuffleUnoDeck(discardRef.current.slice(1).map((d) => d.card));
+      pile = [...pile, ...recycled];
+      setDiscardStack([top]);
+    }
+    const taken = pile.slice(0, needed);
+    const rest = pile.slice(needed);
+    drawPileRef.current = rest;
+    setDrawPile(rest);
+    return taken;
+  }, []);
+
+  // Zero-teleport draw animation (1 card or staggered penalty wave)
+  const executeDraw = useCallback(
+    (seatIdx: number, count: number, advanceTurnAfter: boolean, broadcast = false) => {
+      if (isRoundOverRef.current) return;
+      const drawn = ensureDrawCards(count);
+      if (drawn.length === 0) return;
+
+      setIsLocked(true);
+      if (broadcast && isMultiplayer) {
+        multiplayerManager.send({
+          type: 'MP_UNO_DRAW_CARD',
+          seatIndex: (mySeatIndex + seatIdx) % 4,
+          count: drawn.length,
+          penalty: pendingPenaltyRef.current > 0,
+          senderPeerId: multiplayerManager.instanceId
+        });
+      }
+
+      const startPos = getRectCenter(
+        drawElRef.current,
+        (typeof window !== 'undefined' ? window.innerWidth / 2 : 600) - 90,
+        typeof window !== 'undefined' ? window.innerHeight / 2 : 400
+      );
+      const targetPos = getSeatPos(seatIdx);
+
+      drawn.forEach((card, i) => {
+        schedule(() => {
+          sound.playCardDeal();
+          const animId = `draw-${card.id}-${Date.now()}-${i}`;
+          const isLast = i === drawn.length - 1;
+          setFlights((prev) => [
+            ...prev,
+            {
+              id: animId,
+              card,
+              startX: startPos.x,
+              startY: startPos.y,
+              targetX: targetPos.x,
+              targetY: targetPos.y,
+              startRotation: -6,
+              targetRotation: seatIdx === 0 ? 0 : seatIdx === 1 ? -90 : seatIdx === 3 ? 90 : 0,
+              startFaceUp: false,
+              endFaceUp: seatIdx === 0,
+              motionType: 'deal',
+              duration: 270,
+              arcHeight: 30,
+              onComplete: () => {
+                setPlayers((curr) =>
+                  curr.map((p, idx) => {
+                    if (idx !== seatIdx) return p;
+                    const updated = [...p.hand, card];
+                    return {
+                      ...p,
+                      hand: idx === 0 ? sortUnoCardsByColor(updated) : updated,
+                      hasCalledUno: false
+                    };
+                  })
+                );
+                requestAnimationFrame(() => {
+                  setFlights((prev) => prev.filter((f) => f.id !== animId));
+                });
+
+                if (isLast) {
+                  setPendingPenalty(0);
+                  if (advanceTurnAfter) {
+                    setCurrentTurn((t) => (t + directionRef.current + 4) % 4);
+                  }
+                  setIsLocked(false);
+                }
+              }
+            }
+          ]);
+        }, i * 115);
+      });
+    },
+    [ensureDrawCards, getSeatPos, isMultiplayer, mySeatIndex, schedule]
+  );
+
+  // Zero-teleport card play
+  const executePlay = useCallback(
+    (
+      seatIdx: number,
+      card: UnoCard,
+      chosenColor?: UnoColor,
+      customStartPos?: { x: number; y: number },
+      broadcast = false
+    ) => {
+      if (isRoundOverRef.current) return;
+      const actor = playersRef.current[seatIdx];
+      if (!actor) return;
+
+      setIsLocked(true);
+      const nextColor: UnoColor = card.color === 'wild' ? chosenColor || 'red' : card.color;
+      const isPower =
+        card.value === 'draw2' ||
+        card.value === 'wild_draw4' ||
+        card.value === 'skip' ||
+        card.value === 'reverse' ||
+        card.value === 'wild';
+
+      if (broadcast && isMultiplayer) {
+        multiplayerManager.send({
+          type: 'MP_UNO_PLAY_CARD',
+          seatIndex: (mySeatIndex + seatIdx) % 4,
+          cardId: card.id,
+          card,
+          chosenColor: card.color === 'wild' ? nextColor : undefined,
+          senderPeerId: multiplayerManager.instanceId
+        });
+      }
+
+      const startPos = customStartPos || getSeatPos(seatIdx);
+      const targetPos = getRectCenter(
+        discardElRef.current,
+        (typeof window !== 'undefined' ? window.innerWidth / 2 : 600) + 60,
+        typeof window !== 'undefined' ? window.innerHeight / 2 : 400
+      );
+      const finalRot = Math.round(Math.random() * 14 - 7);
+      const animId = `play-${card.id}-${Date.now()}`;
+
+      // Immediately hide from hand on the exact frame flight spawns -> ZERO teleportation
+      setInFlightIds((prev) => new Set(prev).add(card.id));
+
+      setFlights((prev) => [
+        ...prev,
+        {
+          id: animId,
+          card,
+          startX: startPos.x,
+          startY: startPos.y,
+          targetX: targetPos.x,
+          targetY: targetPos.y,
+          startRotation: seatIdx === 0 ? 0 : seatIdx === 1 ? -90 : seatIdx === 3 ? 90 : 0,
+          targetRotation: finalRot,
+          startFaceUp: seatIdx === 0,
+          endFaceUp: true,
+          motionType: isPower ? 'pisti_slam' : 'play',
+          duration: isPower ? 400 : 320,
+          arcHeight: isPower ? 54 : 38,
+          onComplete: () => {
+            if (isPower) {
+              sound.playPistiSlam();
+              spawnShockwave(targetPos.x, targetPos.y, KROMA_THEMES[nextColor].hex, card.value === 'wild_draw4');
+            } else {
+              sound.playClick();
+            }
+
+            // Commit to discard stack & remove from actor's hand atomically
+            setDiscardStack((prev) => [
+              { card, rotation: finalRot, offsetX: 0, offsetY: 0 },
+              ...prev.slice(0, 5)
+            ]);
+            setActiveColor(nextColor);
+
+            const updatedPlayers = playersRef.current.map((p, idx) =>
+              idx === seatIdx ? { ...p, hand: p.hand.filter((c) => c.id !== card.id) } : p
+            );
+            playersRef.current = updatedPlayers;
+            setPlayers(updatedPlayers);
+
+            requestAnimationFrame(() => {
+              setFlights((prev) => prev.filter((f) => f.id !== animId));
+              setInFlightIds((prev) => {
+                const next = new Set(prev);
+                next.delete(card.id);
+                return next;
+              });
+            });
+
+            const remainingCount = updatedPlayers[seatIdx].hand.length;
+            showBubble(
+              seatIdx,
+              card.color === 'wild'
+                ? `${formatCardName(card, lang)} → ${getKromaColorLabel(nextColor, lang)}`
+                : formatCardName(card, lang)
+            );
+
+            // Check round win
+            if (remainingCount === 0) {
+              const roundPts = updatedPlayers.reduce(
+                (sum, p, idx) => (idx === seatIdx ? sum : sum + calculateUnoHandPoints(p.hand)),
+                0
+              );
+              const scored = updatedPlayers.map((p, idx) =>
+                idx === seatIdx ? { ...p, score: p.score + roundPts } : p
+              );
+              playersRef.current = scored;
+              setPlayers(scored);
+              setWinner(scored[seatIdx]);
+              setIsRoundOver(true);
+              setIsLocked(false);
+              sound.playUnoShout();
+              confetti({ particleCount: 150, spread: 95, origin: { y: 0.52 } });
+
+              if (!isSpectator && !matchRecordedRef.current) {
+                matchRecordedRef.current = true;
+                const isUserWin = seatIdx === 0;
+                const oppName = isUserWin ? scored[1]?.name || 'KROMA' : scored[seatIdx].name;
+                const myFinal = scored[0].score;
+                const oppFinal = isUserWin ? scored[1]?.score || 0 : scored[seatIdx].score;
+                const res = recordMatchStats(isUserWin, Math.max(myFinal, isUserWin ? 50 : 0), 0, 0, true, oppName, oppFinal);
+                setLastDpDelta(res.dpDelta);
+                checkAndUnlockAchievements(getUserProfile(), { isUnoWild4: card.value === 'wild_draw4' });
+              }
+              return;
+            }
+
+            if (remainingCount === 1) {
+              sound.playUnoShout();
+              showCallout('KROMA!', '#fbbf24');
+            }
+
+            // Apply action card effects
+            let nextDir = directionRef.current;
+            let step = 1;
+            let nextPen = pendingPenaltyRef.current;
+
+            if (card.value === 'reverse') {
+              nextDir = (nextDir * -1) as 1 | -1;
+              setDirection(nextDir);
+              showCallout(lang === 'tr' ? 'YÖN DEĞİŞTİ!' : 'REVERSE!', KROMA_THEMES[nextColor].hex);
+            } else if (card.value === 'skip') {
+              step = 2;
+              showCallout(lang === 'tr' ? 'PAS GEÇTİ!' : 'SKIP!', KROMA_THEMES[nextColor].hex);
+            } else if (card.value === 'draw2') {
+              nextPen += 2;
+              setPendingPenalty(nextPen);
+              showCallout(`+${nextPen}!`, KROMA_THEMES[nextColor].hex);
+            } else if (card.value === 'wild_draw4') {
+              nextPen += 4;
+              setPendingPenalty(nextPen);
+              showCallout(`+${nextPen} KROMA!`, KROMA_THEMES[nextColor].hex);
+            }
+
+            setCurrentTurn((seatIdx + nextDir * step + 4) % 4);
+            setIsLocked(false);
+          }
+        }
+      ]);
+    },
+    [getSeatPos, isMultiplayer, isSpectator, lang, mySeatIndex, showBubble, showCallout, spawnShockwave]
+  );
+
+  // User clicks a card in hand
+  const handleUserCardClick = useCallback(
+    (card: UnoCard) => {
+      if (isSpectator || isRoundOver || isLocked || currentTurn !== 0) return;
+      const top = discardStack[0]?.card;
+      if (!top || !canPlayUnoCard(card, top, activeColor, pendingPenalty)) {
+        sound.playCardHover();
+        return;
+      }
+
+      const btn = handCardRefs.current.get(card.id) || null;
+      const startPos = getRectCenter(btn, window.innerWidth / 2, window.innerHeight - 110);
+
+      if (card.color === 'wild') {
+        sound.playClick();
+        setPendingWildCard({ card, startPos });
+        return;
+      }
+      executePlay(0, card, undefined, startPos, isMultiplayer);
+    },
+    [activeColor, currentTurn, discardStack, executePlay, isLocked, isMultiplayer, isRoundOver, isSpectator, pendingPenalty]
+  );
+
+  // User clicks draw pile
+  const handleUserDrawClick = useCallback(() => {
+    if (isSpectator || isRoundOver || isLocked || currentTurn !== 0) return;
+    const count = pendingPenalty > 0 ? pendingPenalty : 1;
+    executeDraw(0, count, true, isMultiplayer);
+  }, [currentTurn, executeDraw, isLocked, isMultiplayer, isRoundOver, isSpectator, pendingPenalty]);
+
+  // Bot turn AI loop (Solo 4P or Host-driven AI seats in Online 4P)
+  useEffect(() => {
+    if (isRoundOver || isLocked) return;
+    const actor = players[currentTurn];
+    if (!actor || !actor.isAI) return;
+    if (isMultiplayer && !isHost) return;
+
+    const top = discardStack[0]?.card;
+    if (!top) return;
+
+    const delay = 650 + Math.floor(Math.random() * 350);
+    const tid = schedule(() => {
+      if (isRoundOverRef.current || isLockedRef.current || currentTurnRef.current !== currentTurn) return;
+      const decision = getBotUnoPlay(actor.hand, top, activeColorRef.current, pendingPenaltyRef.current);
+      if (decision.cardToPlay) {
+        executePlay(currentTurn, decision.cardToPlay, decision.chosenWildColor, undefined, isMultiplayer);
+      } else {
+        const count = pendingPenaltyRef.current > 0 ? pendingPenaltyRef.current : 1;
+        executeDraw(currentTurn, count, true, isMultiplayer);
+      }
+    }, delay);
+
+    return () => window.clearTimeout(tid);
+  }, [currentTurn, discardStack, executeDraw, executePlay, isHost, isLocked, isMultiplayer, isRoundOver, players, schedule]);
+
+  // Multiplayer incoming event sync
+  useEffect(() => {
+    if (!isMultiplayer) return;
+    return multiplayerManager.onEvent((ev) => {
+      if (ev.type === 'MP_UNO_PLAY_CARD') {
+        if (ev.senderPeerId === multiplayerManager.instanceId) return;
+        const relSeat = (ev.seatIndex - mySeatIndex + 4) % 4;
+        const card = ev.card || playersRef.current[relSeat]?.hand.find((c) => c.id === ev.cardId);
+        if (card) {
+          executePlay(relSeat, card, ev.chosenColor as UnoColor | undefined, undefined, false);
+        }
+      } else if (ev.type === 'MP_UNO_DRAW_CARD') {
+        if (ev.senderPeerId === multiplayerManager.instanceId) return;
+        const relSeat = (ev.seatIndex - mySeatIndex + 4) % 4;
+        executeDraw(relSeat, Math.max(1, ev.count || 1), true, false);
+      } else if (ev.type === 'MP_UNO_NEXT_ROUND') {
+        startNewRound(ev.seedUnoDeck);
+      } else if (ev.type === 'MP_BOT_TAKEOVER') {
+        const relSeat = (ev.seatIndex - mySeatIndex + 4) % 4;
+        setPlayers((prev) =>
+          prev.map((p, i) => (i === relSeat ? { ...p, isAI: true, name: ev.botName } : p))
+        );
+      }
+    });
+  }, [executeDraw, executePlay, isMultiplayer, mySeatIndex, startNewRound]);
+
+  // Keyboard shortcuts (1-9 play, D draw)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (pendingWildCard || isRoundOver || isLocked || currentTurn !== 0) return;
+      if (e.key === 'd' || e.key === 'D') {
+        handleUserDrawClick();
+        return;
+      }
+      const num = parseInt(e.key, 10);
+      if (num >= 1 && num <= 9) {
+        const card = players[0]?.hand[num - 1];
+        if (card) handleUserCardClick(card);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [currentTurn, handleUserCardClick, handleUserDrawClick, isLocked, isRoundOver, pendingWildCard, players]);
+
+  const theme = KROMA_THEMES[activeColor];
+  const topDiscard = discardStack[0]?.card;
+  const userHand = useMemo(
+    () => (players[0]?.hand || []).filter((c) => !inFlightIds.has(c.id)),
+    [players, inFlightIds]
+  );
+  const isUserTurn = currentTurn === 0 && !isRoundOver && !isSpectator;
+
+  const handlePlayAgain = () => {
+    sound.playClick();
+    if (isMultiplayer && isHost) {
+      const freshDeck = shuffleUnoDeck(createUnoDeck());
+      multiplayerManager.send({
+        type: 'MP_UNO_NEXT_ROUND',
+        seedUnoDeck: freshDeck,
+        startingTurnSeat: 0,
+        senderPeerId: multiplayerManager.instanceId
+      });
+      startNewRound(freshDeck);
+    } else {
+      startNewRound();
+    }
+  };
+
+  const handleExit = () => {
+    sound.playClick();
+    clearAllTimers();
+    if (isMultiplayer) {
+      try {
+        multiplayerManager.leaveRoom(false);
+      } catch {}
+    }
+    onExitToMenu();
+  };
+
+  return (
+    <div
+      className="relative w-full h-[100dvh] overflow-hidden select-none transition-all duration-700"
+      style={{ background: theme.bgGradient }}
+    >
+      <AmbientParticles theme="neon_cyber" quality={graphicsQuality} />
+
+      {/* Top HUD */}
+      <header className="absolute top-0 inset-x-0 z-30 flex items-center justify-between px-4 py-3">
+        <button
+          type="button"
+          onClick={handleExit}
+          className="inline-flex items-center gap-2 rounded-xl bg-black/45 hover:bg-black/65 border border-white/10 px-3.5 py-2 text-xs font-bold text-white/85 backdrop-blur-md transition-colors cursor-pointer"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span className="hidden sm:inline">{lang === 'en' ? 'Menu' : 'Menü'}</span>
+        </button>
+
+        {/* Active Color Pill */}
+        <div
+          className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 backdrop-blur-md text-xs font-bold transition-all duration-500 ${theme.pillClass}`}
+        >
+          <span className={`w-2.5 h-2.5 rounded-full ${theme.dotClass}`} />
+          <span className="tracking-wide uppercase">KROMA</span>
+          <span className="opacity-50">·</span>
+          <span>{getKromaColorLabel(activeColor, lang)}</span>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            const next = !soundOn;
+            sound.setEnabled(next);
+            setSoundOn(next);
+          }}
+          aria-label="Toggle sound"
+          className="w-9 h-9 rounded-xl bg-black/45 hover:bg-black/65 border border-white/10 flex items-center justify-center text-white/80 backdrop-blur-md transition-colors cursor-pointer"
+        >
+          {soundOn ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4 text-white/40" />}
+        </button>
+      </header>
+
+      {/* 3 Opponent Perimeter Seats (4P Arena) */}
+      {players[1] && (
+        <KromaSeat
+          player={players[1]}
+          position="right"
+          isTurn={currentTurn === 1 && !isRoundOver}
+          accentHex={theme.hex}
+          bubble={bubbles[1]}
+          seatRef={(el) => {
+            seatElRefs.current[1] = el;
+          }}
+        />
+      )}
+      {players[2] && (
+        <KromaSeat
+          player={players[2]}
+          position="top"
+          isTurn={currentTurn === 2 && !isRoundOver}
+          accentHex={theme.hex}
+          bubble={bubbles[2]}
+          seatRef={(el) => {
+            seatElRefs.current[2] = el;
+          }}
+        />
+      )}
+      {players[3] && (
+        <KromaSeat
+          player={players[3]}
+          position="left"
+          isTurn={currentTurn === 3 && !isRoundOver}
+          accentHex={theme.hex}
+          bubble={bubbles[3]}
+          seatRef={(el) => {
+            seatElRefs.current[3] = el;
+          }}
+        />
+      )}
+
+      {/* Center Arena: Orbital Direction Ring + Draw Pile + Discard Stack */}
+      <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+        {/* Chromatic Orbital Direction Ring */}
+        <div
+          className="relative w-[300px] h-[300px] sm:w-[370px] sm:h-[370px] rounded-full flex items-center justify-center transition-all duration-700"
+          style={{
+            border: `2px dashed ${theme.ringRgba}`,
+            boxShadow: `inset 0 0 70px ${theme.glowRgba}, 0 0 60px ${theme.glowRgba}`
+          }}
+        >
+          {/* Direction icon badge */}
+          <div
+            className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-2.5 py-1 rounded-full bg-slate-950/90 border border-white/15 flex items-center gap-1 text-[10px] font-bold text-white/75 shadow-lg"
+          >
+            {direction === 1 ? (
+              <RotateCw className="w-3.5 h-3.5 text-emerald-400" />
+            ) : (
+              <RotateCcw className="w-3.5 h-3.5 text-amber-400" />
+            )}
+          </div>
+
+          {/* Stacking Penalty Badge */}
+          {pendingPenalty > 0 && (
+            <div className="absolute -top-12 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full bg-gradient-to-r from-orange-500 to-rose-600 text-white font-black text-sm shadow-[0_0_25px_rgba(244,63,94,0.7)] flex items-center gap-1.5 animate-bounce">
+              <Flame className="w-4 h-4 fill-current" />
+              <span>+{pendingPenalty}</span>
+            </div>
+          )}
+
+          {/* Action Callout */}
+          {callout && (
+            <div
+              key={callout.key}
+              style={{ color: callout.colorHex, textShadow: `0 0 24px ${callout.colorHex}` }}
+              className="absolute -bottom-11 left-1/2 -translate-x-1/2 text-lg sm:text-2xl font-black tracking-wider uppercase whitespace-nowrap animate-in zoom-in-75 fade-in duration-200"
+            >
+              {callout.text}
+            </div>
+          )}
+
+          {/* Center Piles */}
+          <div className="flex items-center gap-6 sm:gap-10 pointer-events-auto">
+            {/* Draw Pile */}
+            <div ref={drawElRef} className="relative flex flex-col items-center">
+              <button
+                type="button"
+                disabled={!isUserTurn || isLocked}
+                onClick={handleUserDrawClick}
+                className={`relative transition-transform duration-200 cursor-pointer disabled:cursor-default ${
+                  isUserTurn ? 'hover:scale-105 active:scale-95 ring-2 ring-white/30 rounded-xl' : 'opacity-90'
+                }`}
+              >
+                <UnoCardBack size="md" />
+              </button>
+              <span className="mt-1.5 text-[10px] font-mono font-bold text-white/55 bg-black/45 px-2 py-0.5 rounded-full">
+                {drawPile.length}
+              </span>
+            </div>
+
+            {/* Discard Stack */}
+            <div
+              ref={discardElRef}
+              className="relative w-20 h-[116px] sm:w-24 sm:h-[140px] flex items-center justify-center"
+            >
+              {discardStack
+                .slice(0, 4)
+                .reverse()
+                .map((item, idx) => (
+                  <div
+                    key={`${item.card.id}-${idx}`}
+                    style={{
+                      position: 'absolute',
+                      transform: `translate3d(${item.offsetX}px, ${item.offsetY}px, 0) rotate(${item.rotation}deg)`
+                    }}
+                  >
+                    <UnoCardView card={item.card} size="md" />
+                  </div>
+                ))}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Bottom User Area: Profile Chip + Fanned Tactile Hand */}
+      <div className="absolute bottom-0 inset-x-0 z-30 flex flex-col items-center pb-3 sm:pb-4 px-3">
+        {/* User status bar */}
+        <div className="mb-2 flex items-center gap-3">
+          <div
+            className={`inline-flex items-center gap-2 rounded-2xl px-3 py-1.5 backdrop-blur-md border transition-all ${
+              isUserTurn
+                ? 'bg-slate-900/90 scale-105'
+                : 'bg-slate-950/70 border-white/10 opacity-80'
+            }`}
+            style={
+              isUserTurn
+                ? { borderColor: theme.hex, boxShadow: `0 0 22px ${theme.hex}55` }
+                : undefined
+            }
+          >
+            <AvatarBadge
+              avatarId={players[0]?.avatarId || 'wolf'}
+              customAvatarUrl={players[0]?.customAvatarUrl}
+              size="xs"
+            />
+            <span className="text-xs font-bold text-white">{players[0]?.name}</span>
+            {isUserTurn && (
+              <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-300">
+                <Sparkles className="w-3 h-3" />
+                {lang === 'en' ? 'Your turn' : 'Sıra sende'}
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Fanned Hand */}
+        <div
+          ref={userHandElRef}
+          className="relative flex items-end justify-center max-w-full overflow-x-auto px-4 pt-6 pb-1"
+        >
+          <div className="flex items-end -space-x-6 sm:-space-x-5">
+            {userHand.map((card, idx) => {
+              const playable =
+                isUserTurn &&
+                !isLocked &&
+                Boolean(topDiscard && canPlayUnoCard(card, topDiscard, activeColor, pendingPenalty));
+              const mid = (userHand.length - 1) / 2;
+              const angle = Math.max(-14, Math.min(14, (idx - mid) * 2.4));
+              const liftY = Math.abs(idx - mid) * 2;
+              return (
+                <button
+                  key={card.id}
+                  ref={(el) => {
+                    if (el) handCardRefs.current.set(card.id, el);
+                    else handCardRefs.current.delete(card.id);
+                  }}
+                  type="button"
+                  disabled={!playable}
+                  onClick={() => handleUserCardClick(card)}
+                  style={{
+                    transform: `translateY(${liftY}px) rotate(${angle}deg)`,
+                    zIndex: idx + 1
+                  }}
+                  className={`relative transition-all duration-200 focus:outline-none ${
+                    playable
+                      ? 'hover:-translate-y-7 hover:scale-105 hover:z-40 cursor-pointer'
+                      : 'opacity-55 saturate-75 cursor-default'
+                  }`}
+                >
+                  <UnoCardView
+                    card={card}
+                    size="md"
+                    isPlayable={playable}
+                    shortcutKey={idx < 9 ? String(idx + 1) : undefined}
+                  />
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* Zero-Teleport WAAPI Flight & Shockwave Layer */}
+      <KromaFlightLayer flights={flights} shockwaves={shockwaves} />
+
+      {/* Chromatic Wild Color Picker */}
+      <KromaColorWheel
+        isOpen={Boolean(pendingWildCard)}
+        lang={lang}
+        onSelectColor={(chosen) => {
+          if (!pendingWildCard) return;
+          const { card, startPos } = pendingWildCard;
+          setPendingWildCard(null);
+          executePlay(0, card, chosen, startPos, isMultiplayer);
+        }}
+      />
+
+      {/* Round Over / Victory Modal */}
+      <KromaRoundOver
+        isOpen={isRoundOver}
+        winner={winner}
+        players={players}
+        dpDelta={lastDpDelta}
+        lang={lang}
+        canRestart={!isMultiplayer || isHost}
+        onPlayAgain={handlePlayAgain}
+        onExitToMenu={handleExit}
+      />
+    </div>
+  );
+};

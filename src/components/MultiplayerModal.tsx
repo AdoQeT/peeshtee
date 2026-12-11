@@ -65,6 +65,7 @@ export const MultiplayerModal: React.FC<MultiplayerModalProps> = ({
 
   // Game Type: Pişti or UNO
   const [gameType, setGameType] = useState<'pisti' | 'uno'>('pisti');
+  const [entryTab, setEntryTab] = useState<'quick' | 'create' | 'join'>('quick');
 
   // Lobby Role: none -> lobby view
   const [lobbyRole, setLobbyRole] = useState<'none' | 'host' | 'guest'>('none');
@@ -1123,32 +1124,55 @@ export const MultiplayerModal: React.FC<MultiplayerModalProps> = ({
                 </div>
               ) : (
                 <>
-                  {/* 0. Quick Matchmaking Card */}
-                  <div className="p-4 rounded-2xl bg-gradient-to-r from-amber-500/20 via-orange-500/15 to-yellow-500/20 border border-amber-400/60 shadow-[0_0_25px_rgba(245,158,11,0.18)] flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <span className="text-xs font-black text-amber-300 font-cyber flex items-center gap-1.5">
-                        <Zap className="w-4 h-4 fill-amber-400 text-amber-400" />
-                        <span>{t.mpQuickMatchTitle}</span>
-                      </span>
-                      <p className="text-[11px] text-slate-300 mt-0.5 truncate">
-                        {t.mpQuickMatchDesc}
-                      </p>
-                    </div>
-                    <button
-                      onClick={handleQuickMatch}
-                      disabled={isConnecting}
-                      className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 font-black text-xs font-cyber shadow-lg flex items-center gap-1.5 cursor-pointer active:scale-95 transition-all shrink-0"
-                    >
-                      {isConnecting ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      ) : (
-                        <Play className="w-3.5 h-3.5 fill-current" />
-                      )}
-                      <span>{t.mpQuickMatchBtn}</span>
-                    </button>
-                  </div>
+              {/* Clean 3-Tab Entry: Quick Match | Create Room | Join by Code */}
+              <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-900 border border-white/10">
+                {(
+                  [
+                    { id: 'quick', label: t.mpQuickMatchTitle },
+                    { id: 'create', label: t.mpCreateRoomBtn },
+                    { id: 'join', label: t.mpJoinWithCodeBtn }
+                  ] as const
+                ).map(tab => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => {
+                      sound.playClick();
+                      setEntryTab(tab.id);
+                    }}
+                    className={`py-2 px-2 rounded-lg text-xs font-bold transition-colors cursor-pointer truncate ${
+                      entryTab === tab.id
+                        ? 'bg-amber-300 text-slate-950 shadow-sm'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
 
-                  {/* 1. Create Lobby Card */}
+              {entryTab === 'quick' ? (
+                <div className="p-5 rounded-2xl bg-slate-900/90 border border-white/10 space-y-4 text-center">
+                  <div>
+                    <h3 className="text-sm font-bold text-white">{t.mpQuickMatchTitle}</h3>
+                    <p className="text-xs text-slate-400 mt-1">{t.mpQuickMatchDesc}</p>
+                  </div>
+                  <button
+                    onClick={handleQuickMatch}
+                    disabled={isConnecting}
+                    className="w-full py-3 rounded-xl bg-amber-300 hover:bg-amber-200 text-slate-950 font-black text-xs tracking-wide flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                  >
+                    {isConnecting ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Zap className="w-4 h-4 fill-current" />
+                    )}
+                    <span>{t.mpQuickMatchBtn}</span>
+                  </button>
+                </div>
+              ) : entryTab === 'create' ? (
+                <>
+                  {/* Create Lobby Card */}
                   <div className="p-4 rounded-2xl bg-slate-900/90 border border-white/10 space-y-3.5">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold text-slate-300">{t.mpPlayerCount}</span>
@@ -1254,8 +1278,9 @@ export const MultiplayerModal: React.FC<MultiplayerModalProps> = ({
                       )}
                     </button>
                   </div>
-
-                  {/* 2. Join Lobby Card */}
+                </>
+              ) : (
+                  /* Join Lobby Card */
                   <div className="p-4 rounded-2xl bg-slate-900/80 border border-white/10 space-y-2.5">
                     <span className="text-xs font-bold text-slate-300 block">
                       {t.mpJoinRoomSection}
@@ -1290,6 +1315,7 @@ export const MultiplayerModal: React.FC<MultiplayerModalProps> = ({
                       </button>
                     </div>
                   </div>
+              )}
                 </>
               )}
             </div>

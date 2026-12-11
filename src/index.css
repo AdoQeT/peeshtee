@@ -178,3 +178,10 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Landscape phones: shrink the score HUD instead of letting it eat a third of the screen. */
+@media (max-height: 520px) {
+  .hud-compact {
+    zoom: 0.68;
+  }
+}

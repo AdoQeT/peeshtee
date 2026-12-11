@@ -63,7 +63,7 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({
             <span>{BRAND_NAME} • v{__APP_VERSION__}</span>
           </div>
           <h2 className="text-xl sm:text-2xl font-black font-cyber tracking-tight">
-            HOŞ GELDİN! 🎉
+            HOŞ GELDİN! 
           </h2>
           <p className="text-xs font-bold text-slate-900/80 mt-1">
             Pişti & RENQ Dünyasına Adını Yaz
@@ -145,7 +145,7 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({
             className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 font-black text-sm font-cyber flex items-center justify-center gap-2 shadow-lg active:scale-95 transition-all cursor-pointer"
           >
             <Play className="w-4 h-4 fill-slate-950" />
-            <span>OYUNA BAŞLA 🚀</span>
+            <span>OYUNA BAŞLA </span>
           </button>
         </form>
       </div>

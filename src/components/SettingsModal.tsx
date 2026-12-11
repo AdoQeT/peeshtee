@@ -2,23 +2,7 @@ import { leaveGuild } from '../features/guild/guildManager';
 import { BRAND_NAME } from '../config/brand';
 import { useEscapeKey } from '../hooks/useEscapeKey';
 import React, { useState } from 'react';
-import {
-  X,
-  Volume2,
-  VolumeX,
-  Sliders,
-  Palette,
-  Activity,
-  Sparkles,
-  Trophy,
-  Bot,
-  Flame,
-  Globe,
-  ShieldCheck,
-  Download,
-  Trash2,
-  Cpu
-} from 'lucide-react';
+import { X, Volume2, VolumeX, Sliders, Palette, Activity, Sparkles, Trophy, Bot, Flame, Globe, ShieldCheck, Download, Trash2, Cpu, Layers } from 'lucide-react';
 import { GameSettings, TableTheme, AIDifficulty, AmbienceType, GraphicsQuality, getCardBackForTheme } from '../types/game';
 import { sound } from '../core/audio/soundEngine';
 import { getLanguage, setLanguage, Language, translations } from '../utils/i18n';
@@ -276,7 +260,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         <div className="flex items-center justify-between mb-1">
                           <span className="font-black text-xs sm:text-sm text-white font-cyber tracking-wide flex items-center gap-1.5">
                             {th.name}
-                            {lock.isLocked && <span className="text-[10px] text-amber-300">🔒 LVL {lock.requiredLevel}</span>}
+                            {lock.isLocked && <span className="text-[10px] text-amber-300">LVL {lock.requiredLevel}</span>}
                           </span>
                           <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-white/10 text-slate-200 border border-white/20">
                             {lock.isLocked ? `KİLİTLİ (LVL ${lock.requiredLevel})` : th.badge}
@@ -294,7 +278,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5">
                     <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400/20 to-orange-500/20 border border-amber-400/40 flex items-center justify-center text-amber-300 text-sm shadow-sm">
-                      🂠
+                      <Layers className="w-4 h-4" aria-hidden="true" />
                     </div>
                     <div>
                       <span className="font-bold text-xs text-white block">
@@ -337,7 +321,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         >
                           <span className="truncate">{cb.name}</span>
                           <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-black/40 text-amber-300/90 shrink-0">
-                            {cbLock.isLocked ? `🔒 L${cbLock.requiredLevel}` : cb.badge}
+                            {cbLock.isLocked ? `L${cbLock.requiredLevel}` : cb.badge}
                           </span>
                         </button>
                       );
@@ -363,10 +347,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <div className="grid grid-cols-4 gap-1.5 p-1 bg-slate-950 rounded-xl border border-white/10">
                   {(
                     [
-                      { id: 'tr', flag: '🇹🇷', label: 'TR' },
-                      { id: 'en', flag: '🇬🇧', label: 'EN' },
-                      { id: 'de', flag: '🇩🇪', label: 'DE' },
-                      { id: 'es', flag: '🇪🇸', label: 'ES' }
+                      { id: 'tr', flag: '', label: 'TR' },
+                      { id: 'en', flag: '', label: 'EN' },
+                      { id: 'de', flag: '', label: 'DE' },
+                      { id: 'es', flag: '', label: 'ES' }
                     ] as const
                   ).map(l => (
                     <button
@@ -453,14 +437,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
                   <span className="text-xs text-purple-300 font-mono font-bold">
                     {settings.ambience === 'cafe'
-                      ? `☕ ${t.ambCafe}`
+                      ? `${t.ambCafe}`
                       : settings.ambience === 'rain'
-                      ? `🌧️ ${t.ambRain}`
+                      ? `${t.ambRain}`
                       : settings.ambience === 'jazz'
-                      ? `🎷 ${t.ambJazz}`
+                      ? `${t.ambJazz}`
                       : settings.ambience === 'lofi'
-                      ? `🎧 ${t.ambLofi || 'Lo-Fi Gece'}`
-                      : `🔇 ${t.ambNone}`}
+                      ? `${t.ambLofi || 'Lo-Fi Gece'}`
+                      : `${t.ambNone}`}
                   </span>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">

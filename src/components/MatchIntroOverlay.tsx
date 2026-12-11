@@ -55,7 +55,7 @@ export const MatchIntroOverlay: React.FC<MatchIntroOverlayProps> = ({
   players,
   theme = 'traditional',
   cardBack = 'classic_blue',
-  durationMs = 2250,
+  durationMs = 1900,
   onReveal,
   onDone
 }) => {

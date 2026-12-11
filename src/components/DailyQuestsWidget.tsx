@@ -42,8 +42,8 @@ export const DailyQuestsWidget: React.FC<DailyQuestsWidgetProps> = ({
       }
       setAutoClaimToast(
         lang === 'en'
-          ? `🎉 +${res.claimedXp} XP auto-claimed!`
-          : `🎉 +${res.claimedXp} XP otomatik eklendi!`
+          ? `+${res.claimedXp} XP auto-claimed!`
+          : `+${res.claimedXp} XP otomatik eklendi!`
       );
       window.setTimeout(() => setAutoClaimToast(null), 3000);
     }

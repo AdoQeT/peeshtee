@@ -232,8 +232,8 @@ function travelSampler(
 
     // The wind-up melts away as the throw starts.
     const windAmount = wind * windFade;
-    x += -ux * 11 * windAmount;
-    y += (-9 - 6 * wind) * windAmount;
+    x += -ux * 14 * windAmount;
+    y += -4 * windAmount;
 
     const hNorm =
       Math.sin(Math.PI * Math.pow(tp, 0.74)) * (1 - 0.16 * tp) +
@@ -251,12 +251,15 @@ function travelSampler(
       scale += Math.sin(Math.PI * tp) * (p.waypointScale - Math.max(startScale, targetScale)) * 0.5;
     }
 
-    // Landing: a 1 px settle, no wobble. Weight without the toy feel.
-    if (travelEnd < 1 && t > travelEnd) {
+    // Landing: the card presses into the felt and rebounds once. Weight comes from the
+    // press (a quick squash in scale plus a tiny drop), not from an elastic wobble.
+    if (travelEnd < 1 && t > travelEnd && pr.press > 0) {
       const w = (t - travelEnd) / (1 - travelEnd);
-      const dip = Math.sin(Math.PI * Math.min(1, w * 1.35)) * (1 - w);
-      y += dip * 1.5;
-      scale *= 1 - 0.012 * Math.sin(Math.PI * Math.min(1, w * 1.6));
+      const damp = Math.exp(-3.2 * w);
+      const wave = Math.sin(Math.PI * 2.2 * w);
+      scale *= 1 - pr.press * wave * damp;
+      y += wave * damp * pr.press * 22;
+      rot += side * wave * damp * pr.press * 14;
     }
 
     const pitch = pr.pitch * Math.sin(Math.PI * Math.pow(tp, 0.58));
@@ -286,12 +289,12 @@ function slamSampler(
   const side = Math.sign(dx || 1);
 
   return (t: number): Pose => {
-    if (t < 0.3) {
-      const e = easeOutCubic(t / 0.3);
+    if (t < 0.34) {
+      const e = easeOutCubic(t / 0.34);
       return {
         x: lerp(p.startX, apexX, e),
         y: lerp(p.startY, apexY, e),
-        scale: lerp(startScale, startScale + 0.4, e),
+        scale: lerp(startScale, startScale + 0.28, e),
         pitch: pr.pitch * e,
         rot: lerp(p.startRotation, lerp(p.startRotation, p.targetRotation, 0.2), e),
         roll: side * pr.bank * 0.35 * e,
@@ -299,12 +302,12 @@ function slamSampler(
         heightNorm: e
       };
     }
-    if (t < 0.42) {
-      const h = (t - 0.3) / 0.12;
+    if (t < 0.46) {
+      const h = (t - 0.34) / 0.12;
       return {
         x: apexX + dx * 0.03 * h,
         y: apexY - 5 * Math.sin(Math.PI * h * 0.5),
-        scale: startScale + 0.4 + 0.04 * h,
+        scale: startScale + 0.28 + 0.03 * h,
         pitch: pr.pitch + 4 * h,
         rot: lerp(p.startRotation, p.targetRotation, 0.2 + 0.06 * h),
         roll: side * pr.bank * 0.35 * (1 - 0.4 * h),
@@ -313,13 +316,13 @@ function slamSampler(
       };
     }
     if (t < 0.58) {
-      const e = easeInQuart((t - 0.42) / 0.16);
+      const e = easeInQuart((t - 0.46) / 0.12);
       const fromX = apexX + dx * 0.03;
       const fromY = apexY - 5;
       return {
         x: lerp(fromX, p.targetX, e),
         y: lerp(fromY, p.targetY, e),
-        scale: lerp(startScale + 0.44, targetScale, e),
+        scale: lerp(startScale + 0.31, targetScale, e),
         pitch: lerp(pr.pitch + 4, 0, e),
         rot: lerp(lerp(p.startRotation, p.targetRotation, 0.26), p.targetRotation, e),
         roll: side * pr.bank * 0.2 * (1 - e),
@@ -328,15 +331,16 @@ function slamSampler(
       };
     }
 
-    // Impact: one tight settle, no oscillating wobble.
+    // Impact: a hard press, one small rebound, then still.
     const w = (t - 0.58) / 0.42;
-    const settle = Math.sin(Math.PI * Math.min(1, w * 2.2)) * Math.exp(-3.4 * w);
+    const damp = Math.exp(-4.2 * w);
+    const wave = Math.sin(Math.PI * 2.4 * w);
     return {
       x: p.targetX,
-      y: p.targetY + settle * 1.8,
-      scale: targetScale * (1 - 0.018 * settle),
+      y: p.targetY + wave * damp * pr.press * 30,
+      scale: targetScale * (1 - pr.press * wave * damp),
       pitch: 0,
-      rot: p.targetRotation,
+      rot: p.targetRotation + side * wave * damp * 3,
       roll: 0,
       height: 0,
       heightNorm: 0
@@ -370,12 +374,14 @@ function revealSampler(
     const hNorm = Math.sin(Math.PI * Math.pow(tp, 0.62)) * (1 - 0.08 * tp);
     const height = peak * hNorm;
     let scale = lerp(startScale, targetScale, e) * (1 + pr.liftScale * hNorm);
-    let rot = lerp(p.startRotation, p.targetRotation, easeInOutCubic(tp));
+    const rot = lerp(p.startRotation, p.targetRotation, easeInOutCubic(tp));
 
     if (t > travelEnd) {
       const w = (t - travelEnd) / (1 - travelEnd);
-      y += Math.sin(Math.PI * Math.min(1, w * 1.4)) * (1 - w) * 1.2;
-      scale *= 1 - 0.01 * Math.sin(Math.PI * Math.min(1, w * 1.6));
+      const damp = Math.exp(-3.2 * w);
+      const wave = Math.sin(Math.PI * 2.2 * w);
+      y += wave * damp * pr.press * 22;
+      scale *= 1 - pr.press * wave * damp;
     }
 
     return {

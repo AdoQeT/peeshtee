@@ -31,7 +31,7 @@ export const GuildModal: React.FC<GuildModalProps> = ({ isOpen, userProfile, onC
   // Create form
   const [guildName, setGuildName] = useState('');
   const [guildTag, setGuildTag] = useState('');
-  const [emblem, setEmblem] = useState('🛡️');
+  const [emblem, setEmblem] = useState('');
   // Join form
   const [joinCode, setJoinCode] = useState('');
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -262,7 +262,7 @@ export const GuildModal: React.FC<GuildModalProps> = ({ isOpen, userProfile, onC
                         <div className="text-xs font-bold text-white flex items-center gap-1.5">
                           <span>{m.name}</span>
                           {m.role === 'leader' && (
-                            <span className="text-[10px] text-amber-400">👑 Lider</span>
+                            <span className="text-[10px] text-amber-400">Lider</span>
                           )}
                         </div>
                         <span className="text-[10px] font-mono text-slate-400">#{m.friendCode}</span>

@@ -45,7 +45,7 @@ export const PistiOverlay: React.FC<PistiOverlayProps> = React.memo(({ slam, onC
     tr: {
       move: `${slam.playerName} Hamlesi!`,
       fiveTitle: "5'E BASTI!",
-      fiveSub: '🔥 MAÇ ANINDA BİTTİ & KAZANILDI! 🔥',
+      fiveSub: 'MAÇ ANINDA BİTTİ & KAZANILDI! ',
       doubleTitle: 'ÇİFT PİŞTİ!',
       doubleSub: '+20 PUAN',
       pistiTitle: 'P İ Ş T İ !',
@@ -57,7 +57,7 @@ export const PistiOverlay: React.FC<PistiOverlayProps> = React.memo(({ slam, onC
     en: {
       move: `${slam.playerName}'s Move!`,
       fiveTitle: 'FIVE SLAM!',
-      fiveSub: '🔥 INSTANT MATCH WIN! 🔥',
+      fiveSub: 'INSTANT MATCH WIN! ',
       doubleTitle: 'DOUBLE PİŞTİ!',
       doubleSub: '+20 POINTS',
       pistiTitle: 'P E E S H T E E !',
@@ -69,7 +69,7 @@ export const PistiOverlay: React.FC<PistiOverlayProps> = React.memo(({ slam, onC
     de: {
       move: `Zug von ${slam.playerName}!`,
       fiveTitle: 'FÜNFER-SCHLAG!',
-      fiveSub: '🔥 SOFORTIGER MATCH-SIEG! 🔥',
+      fiveSub: 'SOFORTIGER MATCH-SIEG! ',
       doubleTitle: 'DOPPEL-PIŞTI!',
       doubleSub: '+20 PUNKTE',
       pistiTitle: 'P I S C H T I !',
@@ -81,7 +81,7 @@ export const PistiOverlay: React.FC<PistiOverlayProps> = React.memo(({ slam, onC
     es: {
       move: `¡Jugada de ${slam.playerName}!`,
       fiveTitle: '¡GOLPE DE CINCO!',
-      fiveSub: '🔥 ¡VICTORIA INSTANTÁNEA! 🔥',
+      fiveSub: '¡VICTORIA INSTANTÁNEA! ',
       doubleTitle: '¡DOBLE PİŞTİ!',
       doubleSub: '+20 PUNTOS',
       pistiTitle: '¡ P I S H T I !',

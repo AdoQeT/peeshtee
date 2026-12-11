@@ -64,6 +64,8 @@ export interface DeckCutState {
   pileACount: number;
   pileBCount: number;
   revealedJackCards?: Card[];
+  /** Where the bot will cut; lets the table animate its hand toward the real cut. */
+  botCutIndex?: number;
   activeJackCard?: Card | null;
   revealedTopCard?: Card | null;
 }
@@ -402,7 +404,12 @@ export function usePistiGame({
       const totalSteps = steps.length;
       let completedCount = 0;
 
+      // The deal can end through the last flight or through the safety timer below; only the
+      // first one may reset the turn, otherwise a late call hands the move back mid-game.
+      let dealFinished = false;
       const finishAllDealing = () => {
+        if (dealFinished) return;
+        dealFinished = true;
         setFlyingCards([]);
         setHiddenCardIds(new Set());
         setDeck(finalRemainingDeck);
@@ -580,7 +587,7 @@ export function usePistiGame({
         configuredSettings.playerCount as 2 | 4,
         configuredSettings.aiDifficulty,
         'Oyuncu (Sen)',
-        '😎',
+        '',
         undefined,
         undefined,
         mpOptions?.slots,
@@ -650,8 +657,13 @@ export function usePistiGame({
         const cName = newPlayers[cutterSeatIdx]?.name || 'Oyuncu';
         sound.playWashScramble();
 
+        const plannedBotCut = Math.max(
+          3,
+          Math.min(49, Math.round(26 + (Math.random() + Math.random() + Math.random() - 1.5) * 24))
+        );
         setDeckCutState({
           isActive: true,
+          botCutIndex: plannedBotCut,
           cutterSeat: cutterSeatIdx,
           cutterName: cName,
           isHumanCutter: isHuman,
@@ -669,9 +681,8 @@ export function usePistiGame({
         const shouldAutoCut = (!isMp && !isHuman) || (isMp && multiplayerManager.isHost && isAiSlot);
         if (shouldAutoCut) {
           const botTimer = window.setTimeout(() => {
-            const botCut = Math.floor(16 + Math.random() * 20);
-            handleCutDeckAndProceed(botCut);
-          }, 1350);
+            handleCutDeckAndProceed(plannedBotCut);
+          }, 1700);
           dealTimersRef.current.push(botTimer);
         } else if (isMp && multiplayerManager.isHost && !isHuman) {
           // Safety fallback: if remote human cutter doesn't cut within 10s, Host auto-cuts to prevent freeze
@@ -816,8 +827,9 @@ export function usePistiGame({
         x: centerX,
         y: potElCenter.y
       };
+      // After the cut the lower packet is on top, so the pot cards are dealt from it.
       const pileAPos = {
-        x: centerX - pileOffsetX,
+        x: centerX + pileOffsetX,
         y: potElCenter.y
       };
 
@@ -861,7 +873,8 @@ export function usePistiGame({
         }
 
         const potSteps: PotStep[] = [];
-        let currentDelay = 60;
+        const ts = motion.timeScale();
+        let currentDelay = Math.round(60 * ts);
 
         // 1) 3 face-down cards to center pot
         for (let i = 0; i < 3; i++) {
@@ -870,11 +883,11 @@ export function usePistiGame({
             faceUp: false,
             delay: currentDelay
           });
-          currentDelay += 250;
+          currentDelay += Math.round(190 * ts);
         }
 
-        // Brief dramatic pause before flipping the 4th card open
-        currentDelay += 120;
+        // A short beat before the 4th card is turned face up
+        currentDelay += Math.round(170 * ts);
 
         // 2) Awarded Jacks (if any, "Vale Kesene Yarar" — flips open in center, gleams, swoops to cutter, then next card opens!)
         const jacks = initialDeal.jacksAwardedToCutter || [];
@@ -885,8 +898,8 @@ export function usePistiGame({
             isJackAward: true,
             delay: currentDelay
           });
-          // 640ms center_reveal flight + 720ms center showcase hold + 490ms headstart on swoop
-          currentDelay += 1850;
+          // reveal flight + a moment to read the jack before it swoops to the cutter
+          currentDelay += motion.duration('center_reveal') + Math.round(780 * ts);
         });
 
         // 3) 4th top face-up card to center pot
@@ -895,8 +908,8 @@ export function usePistiGame({
           faceUp: true,
           delay: currentDelay
         });
-        // 620ms center_reveal flight + 540ms showcase pause before merging piles
-        currentDelay += 1160;
+        // reveal flight + a short pause before the piles merge
+        currentDelay += motion.duration('center_reveal') + Math.round(380 * ts);
 
         // Execute pot deal flights
         potSteps.forEach((pStep, sIdx) => {
@@ -909,7 +922,7 @@ export function usePistiGame({
                     ...prev,
                     step: 'dealing_pot',
                     activeJackCard: null,
-                    pileACount: Math.max(0, prev.pileACount - 1)
+                    pileBCount: Math.max(0, prev.pileBCount - 1)
                   }
                 : null
             );
@@ -941,7 +954,7 @@ export function usePistiGame({
 
                     const cutterName = playersRef.current[startingTurn]?.name || 'Kesen Oyuncu';
                     showDevToast(
-                      `✂️ VALE KESENE YARAR! Ortaya açılan Vale (${pStep.card.suit === 'hearts' || pStep.card.suit === 'diamonds' ? 'Kırmızı' : 'Siyah'} J) ${cutterName}'e gidiyor ve yeni kart açılıyor!`
+                      `VALE KESENE YARAR! Ortaya açılan Vale (${pStep.card.suit === 'hearts' || pStep.card.suit === 'diamonds' ? 'Kırmızı' : 'Siyah'} J) ${cutterName}'e gidiyor ve yeni kart açılıyor!`
                     );
 
                     // Place the revealed Jack visibly on top of the center pot for 720ms showcase!
@@ -1705,7 +1718,7 @@ export function usePistiGame({
             justDoublePisti: userSideAggregate.doublePistiCount > 0,
           });
           if (xpRes.leveledUp) {
-            showDevToast(`🎉 SEVİYE ATLADIN! Yeni Seviye: Level ${xpRes.newLevel} (+${xpRes.xpEarned} XP)`);
+            showDevToast(`SEVİYE ATLADIN! Yeni Seviye: Level ${xpRes.newLevel} (+${xpRes.xpEarned} XP)`);
           }
         }
       }
@@ -2014,7 +2027,7 @@ export function usePistiGame({
     const currentBot = players[currentTurn];
     if (!currentBot || currentBot.hand.length === 0 || !currentBot.isAI) return;
 
-    const delay = Math.floor(Math.random() * 280) + 520;
+    const delay = Math.round((Math.floor(Math.random() * 340) + 480) * Math.max(0.6, motion.timeScale()));
     const timer = window.setTimeout(() => {
       const chosenCard = chooseAICard(
         currentBot.hand,

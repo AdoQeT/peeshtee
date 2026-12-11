@@ -106,7 +106,7 @@ export const GlobalNotificationsLayer: React.FC<GlobalNotificationsLayerProps> =
           className="fixed bottom-3 right-3 z-40 px-3 py-1.5 rounded-lg bg-cyan-950/90 border border-cyan-400/70 text-cyan-300 font-mono text-[10px] sm:text-xs font-black shadow-[0_0_15px_rgba(6,182,212,0.3)] hover:bg-cyan-900 transition-all flex items-center gap-1.5 cursor-pointer"
         >
           <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
-          <span>👁️ DEV PEEK AKTİF (Alt+X)</span>
+          <span>DEV PEEK AKTİF (Alt+X)</span>
         </button>
       )}
 

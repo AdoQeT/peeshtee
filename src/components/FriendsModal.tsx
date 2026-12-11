@@ -183,7 +183,7 @@ export const FriendsModal: React.FC<FriendsModalProps> = ({
       // Doğrula: profiles/{clean} var mı?
       const remote = await fetchRemoteProfile(clean);
       if (!remote) {
-        showToast(`❌ #${clean} koduna ait kullanıcı bulunamadı!`, true);
+        showToast(`#${clean} koduna ait kullanıcı bulunamadı!`, true);
         setIsSearchingCode(false);
         return;
       }
@@ -197,10 +197,10 @@ export const FriendsModal: React.FC<FriendsModalProps> = ({
         setSentRequests(prev => new Set(prev).add(clean));
         showToast(`📨 #${clean} (${remote.name || 'Oyuncu'}) kullanıcısına arkadaşlık isteği gönderildi!`);
       } else {
-        showToast(`❌ İstek gönderilemedi. Zaten arkadaş olabilirsiniz veya izin verilmedi.`, true);
+        showToast(`İstek gönderilemedi. Zaten arkadaş olabilirsiniz veya izin verilmedi.`, true);
       }
     } catch {
-      showToast('❌ İstek gönderilirken bir hata oluştu.', true);
+      showToast('İstek gönderilirken bir hata oluştu.', true);
     } finally {
       setIsSearchingCode(false);
     }
@@ -213,9 +213,9 @@ export const FriendsModal: React.FC<FriendsModalProps> = ({
     if (onUpdateProfile) onUpdateProfile(updated);
     const success = await friendNetwork.sendFriendAccept({ friendCode: req.friendCode, name: req.name });
     if (success) {
-      showToast(`🤝 ${req.name} ile artık arkadaşsınız!`);
+      showToast(`${req.name} ile artık arkadaşsınız!`);
     } else {
-      showToast(`❌ Kabul bildirimi iletilemedi.`, true);
+      showToast(`Kabul bildirimi iletilemedi.`, true);
     }
   };
 
@@ -743,7 +743,7 @@ export const FriendsModal: React.FC<FriendsModalProps> = ({
                     : 'bg-slate-800 text-slate-300'
                 }`}
               >
-                🎴 Pişti
+                Pişti
               </button>
               <button
                 onClick={() => setInviteGameType('uno')}
@@ -753,7 +753,7 @@ export const FriendsModal: React.FC<FriendsModalProps> = ({
                     : 'bg-slate-800 text-slate-300'
                 }`}
               >
-                🔥 RENQ
+                RENQ
               </button>
             </div>
 

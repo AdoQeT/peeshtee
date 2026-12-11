@@ -54,148 +54,156 @@ export interface FlightProfile {
   flip: [number, number];
   /** Delay before the next card in a batch, in ms. */
   stagger: number;
+  /** Squash on touchdown (0 = none, 0.1 = heavy). */
+  press: number;
   ease: MotionEase;
 }
 
-const CINEMATIC: Record<MotionType, FlightProfile> = {
-  // Dealing: a crisp throw with a visible arc, the card turns over near the end.
+const PROFILES: Record<MotionType, FlightProfile> = {
+  // Dealing: a quick, low pitch across the felt. The card barely leaves the table.
   deal: {
-    baseMs: 560,
-    distanceMs: 0.1,
-    minMs: 470,
-    maxMs: 720,
-    baseArc: 82,
-    arcPerDistance: 0.1,
-    maxArc: 128,
-    pitch: 22,
-    bank: 7,
+    baseMs: 300,
+    distanceMs: 0.07,
+    minMs: 250,
+    maxMs: 400,
+    baseArc: 22,
+    arcPerDistance: 0.025,
+    maxArc: 38,
+    pitch: 9,
+    bank: 3,
     spin: 0,
-    anticipation: 0.05,
-    travelEnd: 0.86,
-    curve: 0.07,
-    liftScale: 0.11,
-    shadowStrength: 0.34,
-    shadowScale: 1.1,
-    flip: [0.42, 0.74],
-    stagger: 92,
+    anticipation: 0,
+    travelEnd: 0.82,
+    curve: 0.035,
+    liftScale: 0.06,
+    shadowStrength: 0.42,
+    shadowScale: 1.08,
+    flip: [0.34, 0.7],
+    stagger: 64,
+    press: 0.03,
     ease: 'outQuart'
   },
-  // Playing from the hand: pull back, then a confident, high throw.
+  // Playing from the hand: a short pull-back, then a firm throw that lands with weight.
   play: {
-    baseMs: 520,
-    distanceMs: 0.11,
-    minMs: 450,
-    maxMs: 700,
-    baseArc: 96,
-    arcPerDistance: 0.12,
-    maxArc: 150,
-    pitch: 27,
-    bank: 9,
-    spin: 5,
-    anticipation: 0.1,
-    travelEnd: 0.84,
-    curve: 0.08,
-    liftScale: 0.14,
-    shadowStrength: 0.36,
-    shadowScale: 1.16,
-    flip: [0.28, 0.62],
+    baseMs: 340,
+    distanceMs: 0.08,
+    minMs: 290,
+    maxMs: 460,
+    baseArc: 30,
+    arcPerDistance: 0.04,
+    maxArc: 52,
+    pitch: 12,
+    bank: 4,
+    spin: 3,
+    anticipation: 0.09,
+    travelEnd: 0.78,
+    curve: 0.04,
+    liftScale: 0.1,
+    shadowStrength: 0.46,
+    shadowScale: 1.14,
+    flip: [0.2, 0.55],
     stagger: 0,
+    press: 0.055,
     ease: 'outQuart'
   },
-  // Collecting a pile: cards rise in sequence and stream to the winner.
+  // Collecting a pile: cards gather for a beat, then whip to the winner one after another.
   sweep: {
-    baseMs: 660,
-    distanceMs: 0.12,
-    minMs: 560,
-    maxMs: 860,
-    baseArc: 74,
-    arcPerDistance: 0.14,
-    maxArc: 140,
-    pitch: 20,
-    bank: 13,
-    spin: 8,
-    anticipation: 0.12,
+    baseMs: 420,
+    distanceMs: 0.09,
+    minMs: 360,
+    maxMs: 560,
+    baseArc: 30,
+    arcPerDistance: 0.05,
+    maxArc: 56,
+    pitch: 10,
+    bank: 7,
+    spin: 6,
+    anticipation: 0.16,
     travelEnd: 1,
-    curve: 0.18,
-    liftScale: 0.12,
-    shadowStrength: 0.28,
-    shadowScale: 1.2,
-    flip: [0.24, 0.6],
-    stagger: 26,
+    curve: 0.1,
+    liftScale: 0.08,
+    shadowStrength: 0.34,
+    shadowScale: 1.14,
+    flip: [0.2, 0.55],
+    stagger: 22,
+    press: 0,
     ease: 'inOutCubic'
   },
-  // Jack sweep: the showpiece. Wide fan, long hang, dramatic arrival.
+  // Jack sweep: same idea as a sweep, longer wind-up and a wider throw.
   jack: {
-    baseMs: 840,
-    distanceMs: 0.14,
-    minMs: 720,
-    maxMs: 1040,
-    baseArc: 118,
-    arcPerDistance: 0.16,
-    maxArc: 180,
-    pitch: 31,
-    bank: 15,
-    spin: 12,
-    anticipation: 0.14,
+    baseMs: 520,
+    distanceMs: 0.1,
+    minMs: 450,
+    maxMs: 680,
+    baseArc: 48,
+    arcPerDistance: 0.07,
+    maxArc: 84,
+    pitch: 14,
+    bank: 10,
+    spin: 9,
+    anticipation: 0.2,
     travelEnd: 1,
-    curve: 0.22,
-    liftScale: 0.18,
-    shadowStrength: 0.3,
-    shadowScale: 1.24,
-    flip: [0.2, 0.56],
-    stagger: 34,
+    curve: 0.14,
+    liftScale: 0.12,
+    shadowStrength: 0.34,
+    shadowScale: 1.2,
+    flip: [0.18, 0.5],
+    stagger: 28,
+    press: 0,
     ease: 'inOutCubic'
   },
-  // Pişti strike: raised high, hangs for a beat, then slammed down.
+  // Pişti strike: raised, held for a beat, then slammed down hard.
   pisti_slam: {
-    baseMs: 760,
-    distanceMs: 0.08,
-    minMs: 680,
-    maxMs: 920,
-    baseArc: 122,
-    arcPerDistance: 0.08,
-    maxArc: 168,
-    pitch: 36,
-    bank: 14,
+    baseMs: 620,
+    distanceMs: 0.05,
+    minMs: 560,
+    maxMs: 720,
+    baseArc: 96,
+    arcPerDistance: 0.05,
+    maxArc: 128,
+    pitch: 18,
+    bank: 6,
     spin: 0,
     anticipation: 0,
     travelEnd: 1,
-    curve: 0.05,
-    liftScale: 0.22,
-    shadowStrength: 0.42,
-    shadowScale: 0.9,
+    curve: 0.03,
+    liftScale: 0.2,
+    shadowStrength: 0.5,
+    shadowScale: 0.95,
     flip: [0.04, 0.3],
     stagger: 0,
+    press: 0.1,
     ease: 'outQuart'
   },
-  // A card turned over in the middle: spotlight, slow flip, soft descent.
+  // A card turned over in the middle: a small rise, a slow flip, a soft landing.
   center_reveal: {
-    baseMs: 680,
-    distanceMs: 0.09,
-    minMs: 600,
-    maxMs: 860,
-    baseArc: 96,
-    arcPerDistance: 0.08,
-    maxArc: 136,
-    pitch: 20,
-    bank: 5,
+    baseMs: 480,
+    distanceMs: 0.06,
+    minMs: 420,
+    maxMs: 620,
+    baseArc: 52,
+    arcPerDistance: 0.05,
+    maxArc: 80,
+    pitch: 10,
+    bank: 3,
     spin: 0,
     anticipation: 0,
-    travelEnd: 0.88,
-    curve: 0.04,
-    liftScale: 0.16,
-    shadowStrength: 0.38,
-    shadowScale: 1.05,
-    flip: [0.14, 0.54],
-    stagger: 120,
+    travelEnd: 0.8,
+    curve: 0.02,
+    liftScale: 0.14,
+    shadowStrength: 0.42,
+    shadowScale: 1.1,
+    flip: [0.2, 0.62],
+    stagger: 100,
+    press: 0.04,
     ease: 'outQuart'
   }
 };
 
 const TEMPO_SCALE: Record<MotionTempo, number> = {
-  cinematic: 1,
-  balanced: 0.86,
-  brisk: 0.7
+  cinematic: 1.12,
+  balanced: 1,
+  brisk: 0.78
 };
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -212,7 +220,7 @@ export interface LabOverrides {
 }
 
 class MotionEngineConfig {
-  private tempo: MotionTempo = 'cinematic';
+  private tempo: MotionTempo = 'balanced';
   private quality: MotionQuality = 'auto';
   private reducedMotionOverride: boolean | null = null;
   private lab: LabOverrides | null = null;
@@ -267,7 +275,7 @@ class MotionEngineConfig {
   }
 
   public profile(type: MotionType): FlightProfile {
-    const base = CINEMATIC[type];
+    const base = PROFILES[type];
     const override = this.lab?.profiles?.[type];
     const merged = override ? { ...base, ...override } : base;
     if (!this.lab) return merged;
@@ -290,10 +298,9 @@ class MotionEngineConfig {
     return Math.round(raw * this.timeScale());
   }
 
-  public arc(type: MotionType, hint?: number, distancePx = 0): number {
+  public arc(type: MotionType, _hint?: number, distancePx = 0): number {
     const p = this.profile(type);
-    const base = hint ?? p.baseArc;
-    return clamp(base + distancePx * p.arcPerDistance, 24, p.maxArc);
+    return clamp(p.baseArc + distancePx * p.arcPerDistance, 12, p.maxArc);
   }
 
   public stagger(type: MotionType): number {
@@ -303,7 +310,7 @@ class MotionEngineConfig {
 
   public pause(): number {
     if (this.prefersReducedMotion()) return 1;
-    return Math.round(190 * this.timeScale());
+    return Math.round(150 * this.timeScale());
   }
 
   public sampleCount(): number {
@@ -332,7 +339,7 @@ class MotionEngineConfig {
 export const motion = new MotionEngineConfig();
 
 /** Profiles are exported for the Motion Lab UI. */
-export const MOTION_PROFILES = CINEMATIC;
+export const MOTION_PROFILES = PROFILES;
 export const MOTION_TYPES: MotionType[] = [
   'deal',
   'play',

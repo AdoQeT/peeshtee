@@ -30,9 +30,9 @@ const SUIT_TR_NAMES: Record<Suit, string> = {
 };
 
 export const CARD_DIMENSIONS = {
-  sm: { width: 56, height: 80, classes: 'w-14 h-20 text-xs rounded-lg' },
-  md: { width: 88, height: 128, classes: 'w-[88px] h-[128px] sm:w-24 sm:h-36 text-sm rounded-xl' },
-  lg: { width: 112, height: 160, classes: 'w-28 h-40 sm:w-32 sm:h-48 text-base rounded-2xl' }
+  sm: { width: 56, height: 80, classes: 'w-14 h-20 short:w-10 short:h-14 text-xs rounded-lg' },
+  md: { width: 88, height: 128, classes: 'w-[88px] h-[128px] sm:w-24 sm:h-36 short:w-[58px] short:h-[84px] text-sm rounded-xl' },
+  lg: { width: 112, height: 160, classes: 'w-28 h-40 sm:w-32 sm:h-48 short:w-[72px] short:h-[104px] text-base rounded-2xl' }
 };
 
 function getCardThemeConfig(theme: TableTheme = 'traditional') {

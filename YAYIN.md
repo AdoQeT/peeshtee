@@ -1,4 +1,4 @@
-# Yayın notları (v1.36.0)
+# Yayın notları (v1.39.0)
 
 ## Sırayla yapılacaklar
 1. Yeni kodu projeye kopyala. Eski dosyaların üstüne yaz; `.git` klasörün sende kalsın.
@@ -20,3 +20,8 @@
 - `usePistiGame.ts` hâlâ ~2300 satır: kural ve puanlama motoru ayrıldı (testli), dağıtım/animasyon koreografisi hâlâ hook içinde. `UnoGameView.tsx` bölünmedi.
 - Ad: `src/config/brand.ts` içindeki BRAND_NAME (şu an Deckly). `index.html`, `public/manifest.json`, README elle değişir.
 - Erişilebilirlik tamamlanmadı (ekran okuyucu metinleri, pencerelerde odak yönetimi).
+
+## Bu sürümde dikkat
+- Zip'e `.env` koymadım. Elindeki `.env` içinde gerçek bir Discord webhook adresi var. Dosya `.gitignore`'da, ama
+  hiç commit'lendiyse ya da bir yere yapıştırıldıysa Discord'dan webhook'u silip yenisini oluştur.
+- Animasyon hissini `src/motion/config.ts` içindeki profillerden ayarlayabilirsin (`?motionlab=1` ile canlı denersin).

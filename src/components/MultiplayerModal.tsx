@@ -1,21 +1,7 @@
 import { useEscapeKey } from '../hooks/useEscapeKey';
 import { logger } from '../utils/logger';
 import React, { useState, useEffect, useRef } from 'react';
-import {
-  X,
-  Users,
-  Copy,
-  Check,
-  Play,
-  Loader2,
-  Link,
-  MessageCircle,
-  Gamepad2,
-  UserPlus,
-  Send,
-  Zap,
-  Eye
-} from 'lucide-react';
+import { X, Users, Copy, Check, Play, Loader2, Link, MessageCircle, Gamepad2, UserPlus, Send, Zap, Eye, Spade, Clock } from 'lucide-react';
 import { sound } from '../core/audio/soundEngine';
 import { multiplayerManager, LobbyPlayerSlot, LobbySpectator } from '../features/multiplayer/peerManager';
 import { GameSettings } from '../types/game';
@@ -264,7 +250,7 @@ export const MultiplayerModal: React.FC<MultiplayerModalProps> = ({
           targetFriend.gameType
         );
         setInviteSentBanner(
-          `📨 ${targetFriend.name}${
+          `${targetFriend.name}${
             targetFriend.friendCode ? ` (#${targetFriend.friendCode})` : ''
           } oyuncusuna canlı oda daveti gönderildi!`
         );
@@ -897,7 +883,7 @@ export const MultiplayerModal: React.FC<MultiplayerModalProps> = ({
     sound.playClick();
     const url = `${window.location.origin}${window.location.pathname}?oda=${createdRoomCode}`;
     const modeName = gameType === 'uno' ? 'RENQ' : 'Pişti';
-    const text = `🔥 ${modeName} maçına davet edildin! Tek tıkla odaya katıl:\n${url}`;
+    const text = `${modeName} maçına davet edildin! Tek tıkla odaya katıl:\n${url}`;
     window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank');
   };
 
@@ -906,9 +892,9 @@ export const MultiplayerModal: React.FC<MultiplayerModalProps> = ({
     sound.playClick();
     const success = await friendNetwork.sendGameInvite(friend, createdRoomCode, gameType);
     if (success) {
-      setInviteSentBanner(`📨 ${friend.name} oyuncusuna canlı oda daveti gönderildi!`);
+      setInviteSentBanner(`${friend.name} oyuncusuna canlı oda daveti gönderildi!`);
     } else {
-      setInviteSentBanner(`⚠️ ${friend.name} oyuncusuna davet ulaştırılamadı.`);
+      setInviteSentBanner(`${friend.name} oyuncusuna davet ulaştırılamadı.`);
     }
     window.setTimeout(() => setInviteSentBanner(null), 4000);
   };
@@ -968,7 +954,7 @@ export const MultiplayerModal: React.FC<MultiplayerModalProps> = ({
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
           {errorMsg && (
             <div className="p-3 rounded-xl bg-rose-950/90 border border-rose-500/50 text-rose-200 text-xs font-bold flex items-center justify-between">
-              <span>⚠️ {errorMsg}</span>
+              <span>{errorMsg}</span>
               <button
                 onClick={() => setErrorMsg(null)}
                 className="text-rose-400 hover:text-white text-xs ml-2 cursor-pointer"
@@ -1006,7 +992,7 @@ export const MultiplayerModal: React.FC<MultiplayerModalProps> = ({
                     }`}
                   >
                     <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-slate-950 flex items-center justify-center font-black text-base shadow-md shrink-0">
-                      🎴
+                      <Spade className="w-4 h-4" aria-hidden="true" />
                     </div>
                     <div className="min-w-0">
                       <div className="font-cyber font-black text-xs sm:text-sm text-white truncate">
@@ -1175,7 +1161,7 @@ export const MultiplayerModal: React.FC<MultiplayerModalProps> = ({
                               : 'text-slate-400 hover:text-white'
                           }`}
                         >
-                          👥 {t.mp2Players}
+                          {t.mp2Players}
                         </button>
                         <button
                           onClick={() => handleSelectPlayerCount(4)}
@@ -1185,7 +1171,7 @@ export const MultiplayerModal: React.FC<MultiplayerModalProps> = ({
                               : 'text-slate-400 hover:text-white'
                           }`}
                         >
-                          👨‍👩‍👧‍👦 {t.mp4Players}
+                          {t.mp4Players}
                         </button>
                       </div>
                     </div>
@@ -1409,7 +1395,7 @@ export const MultiplayerModal: React.FC<MultiplayerModalProps> = ({
                           />
                         ) : (
                           <div className="w-10 h-10 rounded-full bg-slate-900 border border-white/10 flex items-center justify-center text-sm">
-                            ⏳
+                            <Clock className="w-4 h-4" aria-hidden="true" />
                           </div>
                         )}
 
@@ -1451,7 +1437,7 @@ export const MultiplayerModal: React.FC<MultiplayerModalProps> = ({
                                 slot.isAI ? 'bg-amber-400' : 'bg-emerald-400 animate-pulse'
                               }`}
                             />
-                            <span>{slot.isAI ? '🤖 BOT' : t.mpReadyBadge}</span>
+                            <span>{slot.isAI ? 'BOT' : t.mpReadyBadge}</span>
                           </span>
                         )}
 
@@ -1508,7 +1494,7 @@ export const MultiplayerModal: React.FC<MultiplayerModalProps> = ({
                         key={sp.peerId}
                         className="px-2 py-0.5 rounded-lg bg-slate-900 border border-purple-400/30 text-[10px] font-bold text-purple-200"
                       >
-                        👁️ {sp.name}
+                        {sp.name}
                       </span>
                     ))}
                   </div>
@@ -1519,7 +1505,7 @@ export const MultiplayerModal: React.FC<MultiplayerModalProps> = ({
               {isHost && (playerCount === 4 || slots.some(s => s.isAI)) && (
                 <div className="p-2.5 rounded-2xl bg-slate-900/75 border border-white/10 flex items-center justify-between gap-2">
                   <span className="text-[11px] font-bold text-slate-300">
-                    🤖 {lang === 'tr' ? 'Bot Zorluk Seviyesi' : 'Bot Difficulty'}
+                    {lang === 'tr' ? 'Bot Zorluk Seviyesi' : 'Bot Difficulty'}
                   </span>
                   <div className="flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-white/10">
                     {(['easy', 'medium', 'hard'] as const).map(diff => (

@@ -30,7 +30,7 @@ export const InGameChat: React.FC<InGameChatProps> = ({
   useEffect(() => onLanguageChange(setLang), []);
   const t = translations[lang];
 
-  const [isOpen, setIsOpen] = useState(() => window.innerWidth >= 1024 && window.innerHeight >= 600);
+  const [isOpen, setIsOpen] = useState(() => isMultiplayer && window.innerWidth >= 1024 && window.innerHeight >= 600);
   const [inputText, setInputText] = useState('');
   const [unreadCount, setUnreadCount] = useState(0);
   const [spamWarning, setSpamWarning] = useState<string | null>(null);
@@ -84,18 +84,18 @@ export const InGameChat: React.FC<InGameChatProps> = ({
   const quickChips =
     lang === 'tr'
       ? [
-          '☕ Çaylar benden!',
-          '🃏 O Vale buraya gelecek!',
-          '👏 Eline sağlık usta!',
-          '⚡ Hızlı oyna reis!',
-          '🔥 Pişti geliyorum demez!'
+          'Çaylar benden!',
+          'O Vale buraya gelecek!',
+          'Eline sağlık usta!',
+          'Hızlı oyna reis!',
+          'Pişti geliyorum demez!'
         ]
       : [
-          '☕ Tea is on me!',
-          '🃏 That Jack is mine!',
-          '👏 Well played!',
-          '⚡ Hurry up!',
-          '🔥 Pişti incoming!'
+          'Tea is on me!',
+          'That Jack is mine!',
+          'Well played!',
+          'Hurry up!',
+          'Pişti incoming!'
         ];
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {

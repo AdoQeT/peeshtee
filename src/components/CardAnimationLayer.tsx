@@ -75,304 +75,109 @@ const FlyingCardItem = React.memo(FlyingCardItemInner, (prev, next) =>
 );
 
 /**
- * Hardware-Accelerated 3D Casino Grand Shuffle Layer
+ * A riffle shuffle, as it is done at a table: the deck is cut in two, the halves are tilted
+ * inward, the cards fall into each other one by one, the stack is bowed into a bridge and
+ * released, then squared up with two taps on the felt.
  */
 const DynamicDeckShuffle: React.FC<{
   style: ShuffleStyle;
   cardBack: string;
   getDeckTargetPos: () => { x: number; y: number };
   graphicsQuality?: 'auto' | 'low' | 'medium' | 'high';
-}> = ({ style, cardBack, graphicsQuality = 'auto' }) => {
+}> = ({ cardBack, graphicsQuality = 'auto' }) => {
   const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
-  const totalCards = graphicsQuality === 'low' ? 16 : 24;
+  const totalCards = graphicsQuality === 'low' ? 16 : 26;
 
   useLayoutEffect(() => {
-    const centerX = window.innerWidth / 2;
-    const centerY = window.innerHeight / 2;
-    const isMobile = window.innerWidth < 640;
-    const easeOut = 'cubic-bezier(0.22, 1, 0.36, 1)';
-    const easeInOut = 'cubic-bezier(0.45, 0, 0.25, 1)';
+    const cx = window.innerWidth / 2;
+    const cy = window.innerHeight / 2;
+    const half = window.innerWidth < 640 ? 62 : 86;
     const reduced = motion.prefersReducedMotion();
     const scale = motion.timeScale();
-    const duration = Math.max(1, Math.round(2500 * scale));
-
+    const duration = Math.max(1, Math.round(1900 * scale));
+    const N = totalCards;
     const animations: Animation[] = [];
     const audioTimers: number[] = [];
 
-    // Multi-stage synchronized audio accents (waterfall bridge cascade & square-up slap)
     if (!reduced) {
       audioTimers.push(
-        window.setTimeout(() => {
-          sound.playCardFan();
-        }, 1150 * scale),
-        window.setTimeout(() => {
-          sound.playTripleCut();
-        }, 1920 * scale)
+        window.setTimeout(() => sound.playCardFan(), duration * 0.3),
+        window.setTimeout(() => sound.playTripleCut(), duration * 0.86)
       );
     }
 
-    cardRefs.current.forEach((el, idx) => {
+    const tf = (x: number, y: number, rot: number, tilt = 0, sc = 1) =>
+      `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -50%) rotate(${rot.toFixed(1)}deg) rotateX(${tilt.toFixed(1)}deg) scale(${sc})`;
+
+    cardRefs.current.forEach((el, k) => {
       if (!el) return;
+      const isLeft = k % 2 === 0;
+      const layerInHalf = Math.floor(k / 2);
+      const side = isLeft ? -1 : 1;
+      const jitter = ((k * 37) % 7) - 3; // stable, looks hand-made
+      const stackY = cy - k * 0.55;
+      const halfY = cy - layerInHalf * 0.7;
 
-      let keyframes: Keyframe[];
-      const stackOffset = idx * 0.45;
+      // Time this card falls into the stack (the two halves alternate).
+      const drop = 0.34 + (k / N) * 0.27;
+      const land = Math.min(0.64, drop + 0.07);
+      const arch = Math.sin((Math.PI * k) / (N - 1));
+      const bowIn = 0.68;
+      const bowPeak = 0.74;
+      const release = 0.78 + (k / N) * 0.06;
 
-      if (style === 'riffle_bridge') {
-        const isLeft = idx < totalCards / 2;
-        const halfIdx = isLeft ? idx : idx - totalCards / 2;
-        const splitX = isLeft ? centerX - 92 : centerX + 92;
-        const splitRotZ = isLeft ? -9 : 9;
-        const splitRotY = isLeft ? 16 : -16;
-        const riffleOrder = isLeft ? halfIdx * 2 : halfIdx * 2 + 1;
-        const riffleStart = 0.16 + (riffleOrder / totalCards) * 0.28;
-        const riffleEnd = Math.min(0.56, riffleStart + 0.05);
-        const bridgeStart = 0.58 + ((totalCards - 1 - riffleOrder) / totalCards) * 0.15;
-        const bridgeDrop = Math.min(0.80, bridgeStart + 0.06);
-
-        keyframes = [
-          // 0: Initial 3D stacked deck
-          {
-            transform: `perspective(1100px) translate3d(${centerX}px, ${centerY - stackOffset}px, 0) translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(1)`,
-            offset: 0,
-            easing: easeOut
-          },
-          // 1: Authentic table split into Left and Right dealer packets resting on felt
-          {
-            transform: `perspective(1100px) translate3d(${splitX}px, ${centerY - halfIdx * 0.5}px, 0) translate(-50%, -50%) rotateX(12deg) rotateY(${splitRotY}deg) rotateZ(${splitRotZ}deg) scale(1.02)`,
-            offset: 0.14,
-            easing: easeInOut
-          },
-          // 2: Hold packet position until individual card's interleaving turn
-          {
-            transform: `perspective(1100px) translate3d(${splitX}px, ${centerY - halfIdx * 0.5}px, 0) translate(-50%, -50%) rotateX(12deg) rotateY(${splitRotY}deg) rotateZ(${splitRotZ}deg) scale(1.02)`,
-            offset: riffleStart,
-            easing: easeOut
-          },
-          // 3: Tight alternating card-by-card weave (interleaving directly into center stack)
-          {
-            transform: `perspective(1100px) translate3d(${centerX + (isLeft ? -12 : 12)}px, ${centerY - riffleOrder * 0.45}px, 0) translate(-50%, -50%) rotateX(6deg) rotateY(${isLeft ? 4 : -4}deg) rotateZ(${isLeft ? -2 : 2}deg) scale(1.01)`,
-            offset: riffleEnd,
-            easing: easeInOut
-          },
-          // 4: Natural physical bridge flex (thumbs bend the interleaved cards upward)
-          {
-            transform: `perspective(1100px) translate3d(${centerX}px, ${centerY - 46 - Math.sin((riffleOrder / totalCards) * Math.PI) * 22}px, 0) translate(-50%, -50%) rotateX(24deg) rotateY(0deg) rotateZ(${isLeft ? 4 : -4}deg) scale(1.06)`,
-            offset: bridgeStart,
-            easing: easeInOut
-          },
-          // 5: Cascade waterfall snap flat onto the table felt
-          {
-            transform: `perspective(1100px) translate3d(${centerX}px, ${centerY - riffleOrder * 0.45}px, 0) translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(1.01)`,
-            offset: bridgeDrop,
-            easing: easeOut
-          },
-          // 6: Final dealer side tap & square-up
-          {
-            transform: `perspective(1100px) translate3d(${centerX + (idx % 2 === 0 ? -2 : 2)}px, ${centerY - riffleOrder * 0.45}px, 0) translate(-50%, -50%) rotateX(2deg) rotateY(0deg) rotateZ(0deg) scale(1.02)`,
-            offset: 0.92,
-            easing: easeInOut
-          },
-          // 7: Perfectly squared, genuinely mixed deck
-          {
-            transform: `perspective(1100px) translate3d(${centerX}px, ${centerY - riffleOrder * 0.45}px, 0) translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(1)`,
-            offset: 1
-          }
-        ];
-      } else if (style === 'table_wash') {
-        // Authentic Table Baize Scramble & Sweep (Smooth Flat Slide on Felt)
-        const seedAngle = (idx / totalCards) * Math.PI * 2;
-        const scatterDist = (isMobile ? 80 : 130) * (0.45 + (idx % 7) * 0.09);
-        const scatterX = Math.cos(seedAngle * 1.8) * scatterDist;
-        const scatterY = Math.sin(seedAngle * 1.8) * (scatterDist * 0.52);
-        const scatterRot = ((idx * 31) % 70) - 35;
-
-        // Circular wash motion across table felt
-        const washAngle = seedAngle + Math.PI * 1.2;
-        const washX = Math.cos(washAngle) * (scatterDist * 0.85);
-        const washY = Math.sin(washAngle) * (scatterDist * 0.44);
-        const washRot = ((idx * 47) % 60) - 30;
-
-        const gatherOrder = (idx * 17) % totalCards;
-
-        keyframes = [
-          // 0: Initial stacked deck
-          {
-            transform: `perspective(1100px) translate3d(${centerX}px, ${centerY - stackOffset}px, 0) translate(-50%, -50%) rotateX(0deg) rotateZ(0deg) scale(1)`,
-            offset: 0,
-            easing: easeOut
-          },
-          // 1: Scramble across the green felt (flat on table, realistic friction)
-          {
-            transform: `perspective(1100px) translate3d(${centerX + scatterX}px, ${centerY + scatterY}px, 0) translate(-50%, -50%) rotateX(6deg) rotateZ(${scatterRot}deg) scale(1.01)`,
-            offset: 0.28,
-            easing: easeInOut
-          },
-          // 2: Swirling washing motion intermixing the cards on the baize
-          {
-            transform: `perspective(1100px) translate3d(${centerX + washX}px, ${centerY + washY}px, 0) translate(-50%, -50%) rotateX(8deg) rotateZ(${washRot}deg) scale(1.02)`,
-            offset: 0.58,
-            easing: easeInOut
-          },
-          // 3: Hands sweep inward, gathering scattered cards from edges toward center
-          {
-            transform: `perspective(1100px) translate3d(${centerX + (scatterX * 0.22)}px, ${centerY + (scatterY * 0.22)}px, 0) translate(-50%, -50%) rotateX(4deg) rotateZ(${scatterRot * 0.3}deg) scale(1.01)`,
-            offset: 0.82,
-            easing: easeOut
-          },
-          // 4: Dealer square-up and tap onto felt
-          {
-            transform: `perspective(1100px) translate3d(${centerX}px, ${centerY - gatherOrder * 0.45}px, 0) translate(-50%, -50%) rotateX(0deg) rotateZ(0deg) scale(1)`,
-            offset: 1
-          }
-        ];
-      } else if (style === 'farot_wave') {
-        // Faro Interleave: Precision alternating packet zip
-        const isLeft = idx % 2 === 0;
-        const fIdx = Math.floor(idx / 2);
-        const splitX = isLeft ? centerX - 80 : centerX + 80;
-        const zipStart = 0.22 + (fIdx / (totalCards / 2)) * 0.38;
-        const zipEnd = Math.min(0.72, zipStart + 0.08);
-
-        keyframes = [
-          {
-            transform: `perspective(1100px) translate3d(${centerX}px, ${centerY - stackOffset}px, 0) translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(1)`,
-            offset: 0,
-            easing: easeOut
-          },
-          {
-            transform: `perspective(1100px) translate3d(${splitX}px, ${centerY - fIdx * 0.6}px, 0) translate(-50%, -50%) rotateX(10deg) rotateY(${isLeft ? 14 : -14}deg) rotateZ(${isLeft ? -6 : 6}deg) scale(1.02)`,
-            offset: 0.18,
-            easing: easeInOut
-          },
-          {
-            transform: `perspective(1100px) translate3d(${splitX}px, ${centerY - fIdx * 0.6}px, 0) translate(-50%, -50%) rotateX(10deg) rotateY(${isLeft ? 14 : -14}deg) rotateZ(${isLeft ? -6 : 6}deg) scale(1.02)`,
-            offset: zipStart,
-            easing: easeOut
-          },
-          {
-            transform: `perspective(1100px) translate3d(${centerX}px, ${centerY - idx * 0.45}px, 0) translate(-50%, -50%) rotateX(4deg) rotateY(0deg) rotateZ(0deg) scale(1.02)`,
-            offset: zipEnd,
-            easing: easeInOut
-          },
-          {
-            transform: `perspective(1100px) translate3d(${centerX}px, ${centerY - idx * 0.45}px, 0) translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(1)`,
-            offset: 1
-          }
-        ];
-      } else if (style === 'hindu_slide') {
-        // Authentic Overhand/Hindu Packet Peel
-        const packetIdx = Math.floor(idx / 4);
-        const packetStartTime = 0.14 + packetIdx * 0.09;
-        const peelLift = Math.min(0.74, packetStartTime + 0.05);
-        const peelLand = Math.min(0.82, packetStartTime + 0.10);
-        const finalHinduOrder = totalCards - 1 - idx;
-
-        keyframes = [
-          {
-            transform: `perspective(1100px) translate3d(${centerX}px, ${centerY - stackOffset}px, 0) translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(1)`,
-            offset: 0,
-            easing: easeOut
-          },
-          {
-            transform: `perspective(1100px) translate3d(${centerX + 85}px, ${centerY - (idx % 4) * 0.6}px, 0) translate(-50%, -50%) rotateX(10deg) rotateY(-12deg) rotateZ(6deg) scale(1.02)`,
-            offset: 0.12,
-            easing: easeInOut
-          },
-          {
-            transform: `perspective(1100px) translate3d(${centerX + 85}px, ${centerY - (idx % 4) * 0.6}px, 0) translate(-50%, -50%) rotateX(10deg) rotateY(-12deg) rotateZ(6deg) scale(1.02)`,
-            offset: packetStartTime,
-            easing: easeOut
-          },
-          {
-            transform: `perspective(1100px) translate3d(${centerX - 10}px, ${centerY - 45}px, 0) translate(-50%, -50%) rotateX(16deg) rotateY(0deg) rotateZ(-3deg) scale(1.05)`,
-            offset: peelLift,
-            easing: easeInOut
-          },
-          {
-            transform: `perspective(1100px) translate3d(${centerX - 75}px, ${centerY - (totalCards - 1 - idx) * 0.45}px, 0) translate(-50%, -50%) rotateX(6deg) rotateY(8deg) rotateZ(-4deg) scale(1.01)`,
-            offset: peelLand,
-            easing: easeOut
-          },
-          {
-            transform: `perspective(1100px) translate3d(${centerX}px, ${centerY - finalHinduOrder * 0.45}px, 0) translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(1)`,
-            offset: 1
-          }
-        ];
-      } else {
-        // Triple Cut: 3-Stack Table Shift & Interleave Slap
-        const third = Math.max(1, Math.ceil(totalCards / 3));
-        const stackNum = idx < third ? 0 : idx < third * 2 ? 1 : 2;
-        const stackX = stackNum === 0 ? centerX - 95 : stackNum === 1 ? centerX : centerX + 95;
-        const stackRot = stackNum === 0 ? -6 : stackNum === 1 ? 0 : 6;
-        const swapX = stackNum === 0 ? centerX + 95 : stackNum === 2 ? centerX - 95 : centerX;
-        const swapLiftY = stackNum === 0 ? -38 : stackNum === 2 ? -28 : 10;
-        const finalTripleOrder = stackNum === 0 ? (idx % third) + third * 2 : stackNum === 1 ? (idx % third) : (idx % third) + third;
-
-        keyframes = [
-          {
-            transform: `perspective(1100px) translate3d(${centerX}px, ${centerY - stackOffset}px, 0) translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(1)`,
-            offset: 0,
-            easing: easeOut
-          },
-          {
-            transform: `perspective(1100px) translate3d(${stackX}px, ${centerY - (idx % third) * 0.6}px, 0) translate(-50%, -50%) rotateX(10deg) rotateY(${stackNum === 0 ? 12 : stackNum === 2 ? -12 : 0}deg) rotateZ(${stackRot}deg) scale(1.02)`,
-            offset: 0.22,
-            easing: easeInOut
-          },
-          {
-            transform: `perspective(1100px) translate3d(${swapX}px, ${centerY + swapLiftY}px, 0) translate(-50%, -50%) rotateX(16deg) rotateY(0deg) rotateZ(${-stackRot}deg) scale(1.06)`,
-            offset: 0.52,
-            easing: easeInOut
-          },
-          {
-            transform: `perspective(1100px) translate3d(${centerX}px, ${centerY - 24 - (idx % third) * 0.45}px, 0) translate(-50%, -50%) rotateX(12deg) rotateY(0deg) rotateZ(0deg) scale(1.04)`,
-            offset: 0.76,
-            easing: easeInOut
-          },
-          {
-            transform: `perspective(1100px) translate3d(${centerX}px, ${centerY - finalTripleOrder * 0.45}px, 0) translate(-50%, -50%) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(1)`,
-            offset: 1
-          }
-        ];
+      const frames: Keyframe[] = [
+        { offset: 0, transform: tf(cx, stackY, 0), easing: 'cubic-bezier(0.4,0,0.2,1)' },
+        { offset: 0.08, transform: tf(cx, stackY, 0), easing: 'cubic-bezier(0.22,1,0.36,1)' },
+        // cut: the halves slide apart
+        { offset: 0.22, transform: tf(cx + side * half, halfY - 4, side * -3, 0), easing: 'ease-in-out' },
+        // tilted inward, thumbs ready
+        { offset: drop - 0.06, transform: tf(cx + side * (half - 14), halfY - 6, side * -9, 16), easing: 'ease-in' },
+        { offset: drop - 0.005, transform: tf(cx + side * (half - 14), halfY - 6, side * -9, 16), easing: 'cubic-bezier(0.3,0,0.7,1)' },
+        // falls into the middle of the other half
+        { offset: (drop + land) / 2, transform: tf(cx + side * 22, halfY - 22, side * -4 + jitter * 0.4, 10), easing: 'cubic-bezier(0.3,0,0.5,1)' },
+        { offset: land, transform: tf(cx + jitter * 0.6, stackY, jitter * 0.5, 0), easing: 'linear' },
+        { offset: bowIn, transform: tf(cx + jitter * 0.6, stackY, jitter * 0.5, 0), easing: 'cubic-bezier(0.3,0,0.2,1)' },
+        // bridge: the stack bows into an arch
+        { offset: bowPeak, transform: tf(cx + (k - N / 2) * 2.4, stackY - arch * 26, (k - N / 2) * 0.9, 0, 1.01), easing: 'ease-in' },
+        { offset: Math.min(release, 0.9), transform: tf(cx + (k - N / 2) * 2.4, stackY - arch * 26, (k - N / 2) * 0.9, 0, 1.01), easing: 'cubic-bezier(0.5,0,0.8,0.6)' },
+        // cascade back down
+        { offset: Math.min(release + 0.07, 0.94), transform: tf(cx, stackY, 0), easing: 'ease-out' },
+        // squared up with two taps
+        { offset: 0.96, transform: tf(cx, stackY + 4, 0, 0, 0.995), easing: 'ease-out' },
+        { offset: 0.98, transform: tf(cx, stackY - 1, 0), easing: 'ease-out' },
+        { offset: 1, transform: tf(cx, stackY, 0) }
+      ];
+      // WAAPI needs non-decreasing offsets.
+      for (let i = 1; i < frames.length; i++) {
+        if ((frames[i].offset as number) < (frames[i - 1].offset as number)) {
+          frames[i].offset = frames[i - 1].offset;
+        }
       }
 
-      const anim = el.animate(keyframes, {
-        duration,
-        fill: 'forwards'
-      });
-
-      animations.push(anim);
+      animations.push(
+        el.animate(frames, {
+          duration,
+          fill: 'forwards',
+          easing: 'linear'
+        })
+      );
     });
 
     return () => {
       audioTimers.forEach(t => window.clearTimeout(t));
       animations.forEach(a => a.cancel());
     };
-  }, [style]);
+  }, [totalCards]);
 
   const sizeClasses = CARD_DIMENSIONS.md.classes;
 
   return (
-    <div className="fixed inset-0 pointer-events-none z-50">
-      {/* Ambient Table Spotlight under Shuffling Deck (zero blur-3xl/ping compositing cost) */}
-      <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-        <div
-          className="w-80 h-80 sm:w-[420px] sm:h-[420px] rounded-full"
-          style={{
-            background: 'radial-gradient(circle, rgba(245,158,11,0.22) 0%, rgba(245,158,11,0.06) 45%, transparent 72%)'
-          }}
-        />
-      </div>
-
-      {/* Floating Casino Dealer Shuffle HUD Banner */}
-      <div className="absolute left-1/2 top-[28%] sm:top-[26%] -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-1.5 z-[95] animate-in fade-in zoom-in-95 duration-200">
-        <div className="px-4 py-1.5 rounded-full bg-slate-950/95 border-2 border-amber-400 text-amber-300 font-cyber text-xs font-black tracking-wider flex items-center gap-2 shadow-[0_0_24px_rgba(245,158,11,0.5)]">
-          <span className="text-sm animate-spin">🎴</span>
-          <span>DESTE HARMANLANIYOR</span>
+    <div className="fixed inset-0 pointer-events-none z-50" style={{ perspective: '1100px' }}>
+      <div className="absolute left-1/2 top-[24%] -translate-x-1/2 -translate-y-1/2 z-[95] animate-in fade-in duration-200">
+        <div className="px-4 py-1.5 rounded-full bg-slate-950/90 border border-white/20 text-slate-200 font-cyber text-xs font-bold tracking-wider">
+          Deste karılıyor
         </div>
-        <span className="text-[10px] font-mono font-bold text-cyan-300 bg-slate-950/90 px-3 py-0.5 rounded-full border border-cyan-400/40 shadow-md">
-          {SHUFFLE_STYLE_NAMES[style]}
-        </span>
       </div>
 
       {Array.from({ length: totalCards }).map((_, idx) => (
@@ -387,7 +192,8 @@ const DynamicDeckShuffle: React.FC<{
             top: 0,
             zIndex: 50 + idx,
             willChange: 'transform',
-            boxShadow: '0 8px 20px rgba(0, 0, 0, 0.5)'
+            boxShadow: '0 2px 5px rgba(0, 0, 0, 0.45)',
+            transformStyle: 'preserve-3d'
           }}
           className={sizeClasses}
         >

@@ -40,7 +40,7 @@ const defaultBullets = [
   '-added dev-only Motion Lab at ?motionlab=1'
 ].join('\n');
 
-const versionTitle = process.argv[2] || 'v1.37.0';
+const versionTitle = process.argv[2] || 'v1.39.0';
 const rawDescription = process.argv[3] || defaultBullets;
 
 const changelogDescription = rawDescription

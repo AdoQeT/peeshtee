@@ -5,17 +5,17 @@ import { motion } from '../src/motion/config.ts';
 
 // Sampling density must not depend on the CI machine's core count.
 cardPhysics.setQuality('high');
-cardPhysics.setTempo('cinematic');
+cardPhysics.setTempo('balanced');
 cardPhysics.setReducedMotion(false);
 
 const TYPES = ['deal', 'play', 'sweep', 'jack', 'pisti_slam', 'center_reveal'];
 const EXPECTED_DURATION = {
-  deal: [470, 720],
-  play: [450, 700],
-  sweep: [560, 860],
-  jack: [720, 1040],
-  pisti_slam: [680, 920],
-  center_reveal: [600, 860]
+  deal: [250, 420],
+  play: [290, 480],
+  sweep: [360, 600],
+  jack: [450, 720],
+  pisti_slam: [560, 760],
+  center_reveal: [420, 660]
 };
 
 const base = {
@@ -47,7 +47,7 @@ for (const motionType of TYPES) {
     assert.ok(Math.abs(last.scale - 1) < 0.02, `end scale ${last.scale}`);
   });
 
-  test(`motion: ${motionType} is cinematic in duration and free of bad frames`, () => {
+  test(`motion: ${motionType} has a sensible duration and free of bad frames`, () => {
     const plan = cardPhysics.generateFlightPlan({ ...base, motionType }, 450);
     const [min, max] = EXPECTED_DURATION[motionType];
     assert.ok(plan.durationMs >= min && plan.durationMs <= max, `duration ${plan.durationMs}`);
@@ -101,18 +101,18 @@ test('motion: a waypoint bends the path through it', () => {
 test('motion: pisti slam raises the card high before striking', () => {
   const plan = cardPhysics.generateFlightPlan({ ...base, motionType: 'pisti_slam' }, 450);
   const peak = Math.max(...plan.frames.map(f => f.height));
-  assert.ok(peak >= 110, `slam lift ${peak}px`);
+  assert.ok(peak >= 80, `slam lift ${peak}px`);
   const last = plan.frames.at(-1);
   assert.ok(last.height < 2, 'ends on the table');
 });
 
 test('motion: tempo changes duration without changing the destination', () => {
-  cardPhysics.setTempo('cinematic');
-  const cinematic = cardPhysics.generateFlightPlan({ ...base, motionType: 'deal' }, 450);
+  cardPhysics.setTempo('balanced');
+  const slower = cardPhysics.generateFlightPlan({ ...base, motionType: 'deal' }, 450);
   cardPhysics.setTempo('brisk');
   const brisk = cardPhysics.generateFlightPlan({ ...base, motionType: 'deal' }, 450);
-  cardPhysics.setTempo('cinematic');
-  assert.ok(brisk.durationMs < cinematic.durationMs, 'brisk is faster');
+  cardPhysics.setTempo('balanced');
+  assert.ok(brisk.durationMs < slower.durationMs, 'brisk is faster');
   const end = parse(brisk.keyframes.at(-1).transform);
   assert.ok(Math.abs(end.x - base.targetX) < 1 && Math.abs(end.y - base.targetY) < 3);
 });

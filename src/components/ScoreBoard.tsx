@@ -71,7 +71,7 @@ export const ScoreBoard: React.FC<ScoreBoardProps> = React.memo(({
     (userTeamScore >= targetScore - 5 || rivalTeamScore >= targetScore - 5);
 
   return (
-    <header className="w-full max-w-6xl mx-auto px-2 sm:px-4 py-1.5 min-h-[64px] flex items-center justify-between z-20 gap-2 shrink-0">
+    <header className="hud-compact w-full max-w-6xl mx-auto px-2 sm:px-4 py-1.5 min-h-[64px] flex items-center justify-between z-20 gap-2 shrink-0">
       {/* Left Side: User / User Team Status Card */}
       <div
         className={`flex items-center gap-3 px-3.5 py-2 rounded-2xl border-2 backdrop-blur-md transition-colors duration-300 ${
@@ -168,12 +168,12 @@ export const ScoreBoard: React.FC<ScoreBoardProps> = React.memo(({
             <Flame className="w-3 h-3 fill-yellow-300 text-yellow-300 animate-bounce" />
             <span>
               {lang === 'tr'
-                ? '⚡ MAÇ SAYISI'
+                ? 'MAÇ SAYISI'
                 : lang === 'de'
-                ? '⚡ MATCHBALL'
+                ? 'MATCHBALL'
                 : lang === 'es'
-                ? '⚡ PUNTO DE PARTIDO'
-                : '⚡ MATCH POINT'}
+                ? 'PUNTO DE PARTIDO'
+                : 'MATCH POINT'}
             </span>
           </div>
         )}
@@ -226,7 +226,7 @@ export const ScoreBoard: React.FC<ScoreBoardProps> = React.memo(({
             <div className="absolute top-10 left-1/2 -translate-x-1/2 z-50 w-72 sm:w-80 p-3 rounded-2xl bg-slate-950/95 border border-amber-400/50 shadow-[0_15px_40px_rgba(0,0,0,0.9)] backdrop-blur-xl text-left">
               <div className="flex items-center justify-between pb-1.5 mb-2 border-b border-white/10">
                 <span className="text-[11px] font-black text-amber-300 font-cyber">
-                  🃏 {lang === 'tr' ? 'MASADAN GEÇEN KARTLAR' : 'SEEN CARDS TRACKER'}
+                  {lang === 'tr' ? 'MASADAN GEÇEN KARTLAR' : 'SEEN CARDS TRACKER'}
                 </span>
                 <span className="text-[10px] font-mono text-slate-400">
                   {seenCards.length}/52

@@ -13,7 +13,7 @@ export const SHUFFLE_STYLES: ShuffleStyle[] = [
 ];
 
 export const getShuffleDuration = (_style: ShuffleStyle): number => {
-  return Math.max(1, Math.round(2500 * motion.timeScale()));
+  return Math.max(1, Math.round(1700 * motion.timeScale()));
 };
 
 export function orientHandsForPerspective(

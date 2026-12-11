@@ -170,7 +170,7 @@ export const RulesModal: React.FC<RulesModalProps> = ({ isOpen, onClose }) => {
             className="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 font-black text-xs font-cyber transition-all cursor-pointer flex items-center justify-center gap-2 shadow-lg"
           >
             <GraduationCap className="w-4 h-4" />
-            <span>{lang === 'tr' ? '🎓 ETKİLEŞİMLİ İLK OYUN EĞİTİMİNİ BAŞLAT' : '🎓 START INTERACTIVE TUTORIAL'}</span>
+            <span>{lang === 'tr' ? 'ETKİLEŞİMLİ İLK OYUN EĞİTİMİNİ BAŞLAT' : 'START INTERACTIVE TUTORIAL'}</span>
           </button>
           <button
             onClick={handleClose}

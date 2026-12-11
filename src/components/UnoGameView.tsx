@@ -39,17 +39,7 @@ import {
 export { sortUnoCardsByColor, getColorName, formatCardName };
 import { multiplayerManager, LobbyPlayerSlot, VerifiedMultiplayerEvent } from '../features/multiplayer/peerManager';
 import { friendNetwork } from '../features/friends/friendNetwork';
-import {
-  ArrowLeft,
-  Volume2,
-  VolumeX,
-  RotateCw,
-  RotateCcw,
-  Sparkles,
-  Flame,
-  Hand,
-  SkipForward
-} from 'lucide-react';
+import { ArrowLeft, Volume2, VolumeX, RotateCw, RotateCcw, Sparkles, Flame, Hand, SkipForward, MessageCircle, Crown } from 'lucide-react';
 import confetti from 'canvas-confetti';
 
 interface UnoGameViewProps {
@@ -645,7 +635,7 @@ export const UnoGameView: React.FC<UnoGameViewProps> = ({
           setIsInitialDealing(false);
           setIsAnimatingAction(false);
           setTablePulseKey(k => k + 1);
-          pushActionLog(`🎴 Yeni el başladı! Ortadaki kart: ${formatCardName(initialCard)}`);
+          pushActionLog(`Yeni el başladı! Ortadaki kart: ${formatCardName(initialCard)}`);
           triggerBanner(`Ortadaki Kart: ${formatCardName(initialCard)}!`, 'wild', 2000);
         }
       });
@@ -1046,7 +1036,7 @@ export const UnoGameView: React.FC<UnoGameViewProps> = ({
                 isGameOver: isGameEnd,
                 roundWinner: { ...actingPlayer, score: newPlayerScore },
                 winner: isGameEnd ? { ...actingPlayer, score: newPlayerScore } : null,
-                lastActionMessage: `🏆 ${actingPlayer.name} eli bitirdi ve +${totalRoundPoints} PUAN kazandı!`
+                lastActionMessage: `${actingPlayer.name} eli bitirdi ve +${totalRoundPoints} PUAN kazandı!`
               };
               gameStateSyncRef.current = updated;
               return updated;
@@ -1062,19 +1052,19 @@ export const UnoGameView: React.FC<UnoGameViewProps> = ({
                 // User forgot to declare RENQ! Auto +2 penalty!
                 sound.playUnoDrawPenalty();
                 drawCardsForPlayer(0, 2);
-                showSeatBubble(0, '⚠️ RENQ Demedin! (+2 Kart)', 2600);
-                triggerBanner('⚠️ "RENQ!" demeyi unuttun! Ceza olarak 2 kart çektin!', 'draw', 3000);
+                showSeatBubble(0, 'RENQ Demedin! (+2 Kart)', 2600);
+                triggerBanner('"RENQ!" demeyi unuttun! Ceza olarak 2 kart çektin!', 'draw', 3000);
               } else {
-                showSeatBubble(0, '🔥 RENQ!', 2400);
+                showSeatBubble(0, 'RENQ!', 2400);
               }
             } else {
               if (!hadCalled) {
                 sound.playUnoDrawPenalty();
                 drawCardsForPlayer(playerIdx, 2);
-                showSeatBubble(playerIdx, '⚠️ RENQ Demedi! (+2 Kart)', 2400);
-                triggerBanner(`⚠️ ${actingPlayer.name} "RENQ!" demeyi unuttu ve 2 kart çekti!`, 'draw', 3000);
+                showSeatBubble(playerIdx, 'RENQ Demedi! (+2 Kart)', 2400);
+                triggerBanner(`${actingPlayer.name} "RENQ!" demeyi unuttu ve 2 kart çekti!`, 'draw', 3000);
               } else {
-                showSeatBubble(playerIdx, '🔥 RENQ!', 2400);
+                showSeatBubble(playerIdx, 'RENQ!', 2400);
               }
             }
           }
@@ -1094,9 +1084,9 @@ export const UnoGameView: React.FC<UnoGameViewProps> = ({
 
             if (nextPlayers.length === 2) {
               nextStep = 2;
-              actionMsg = `🔄 ${actingPlayer.name}: ${t.renqDirectionCounter} (1v1)`;
+              actionMsg = `${actingPlayer.name}: ${t.renqDirectionCounter} (1v1)`;
             } else {
-              actionMsg = `🔄 ${actingPlayer.name}: ${
+              actionMsg = `${actingPlayer.name}: ${
                 activeDir === 1 ? t.renqDirectionClockwise : t.renqDirectionCounter
               }`;
             }
@@ -1107,9 +1097,9 @@ export const UnoGameView: React.FC<UnoGameViewProps> = ({
               (playerIdx + activeDir + nextPlayers.length) % nextPlayers.length;
             sound.playUnoSkip();
             setSkippedPlayerIdx(skippedIdx);
-            showSeatBubble(skippedIdx, '🚫 PAS GEÇTİ!', 2000);
+            showSeatBubble(skippedIdx, 'PAS GEÇTİ!', 2000);
             window.setTimeout(() => setSkippedPlayerIdx(null), 1900);
-            actionMsg = `🚫 ${actingPlayer.name} -> ${nextPlayers[skippedIdx].name} PAS GEÇTİ!`;
+            actionMsg = `${actingPlayer.name} -> ${nextPlayers[skippedIdx].name} PAS GEÇTİ!`;
             triggerBanner(actionMsg, 'skip');
           } else if (card.value === 'draw2') {
             sound.playUnoDrawPenalty();
@@ -1117,8 +1107,8 @@ export const UnoGameView: React.FC<UnoGameViewProps> = ({
             newPendingPenalty += 2;
             nextStep = 1; // Passes turn to next player to allow stacking!
             actionMsg = newPendingPenalty > 2
-              ? `💥 ${actingPlayer.name} +2 İLE KATLADI! (Havuz: ${newPendingPenalty} Kart)`
-              : `💥 ${actingPlayer.name} +2 attı! (Havuz: ${newPendingPenalty} Kart)`;
+              ? `${actingPlayer.name} +2 İLE KATLADI! (Havuz: ${newPendingPenalty} Kart)`
+              : `${actingPlayer.name} +2 attı! (Havuz: ${newPendingPenalty} Kart)`;
             triggerBanner(actionMsg, 'draw');
           } else if (card.value === 'wild_draw4') {
             sound.playUnoDrawPenalty();
@@ -1127,12 +1117,12 @@ export const UnoGameView: React.FC<UnoGameViewProps> = ({
             newPendingPenalty += 4;
             nextStep = 1; // Passes turn to next player to allow stacking!
             actionMsg = newPendingPenalty > 4
-              ? `🌈💥 ${actingPlayer.name} +4 İLE KATLADI! (Havuz: ${newPendingPenalty} Kart)`
-              : `🌈💥 +4 JOKER BOMBASI! (Havuz: ${newPendingPenalty} Kart)`;
+              ? `${actingPlayer.name} +4 İLE KATLADI! (Havuz: ${newPendingPenalty} Kart)`
+              : `+4 JOKER BOMBASI! (Havuz: ${newPendingPenalty} Kart)`;
             triggerBanner(actionMsg, 'wild');
           } else if (card.value === 'wild') {
             sound.playUnoWild();
-            actionMsg = `🌈 ${actingPlayer.name} ${t.renqColorWild}! ${t.renqColorLabel} ${getColorName(newActiveColor, lang)}`;
+            actionMsg = `${actingPlayer.name} ${t.renqColorWild}! ${t.renqColorLabel} ${getColorName(newActiveColor, lang)}`;
             triggerBanner(actionMsg, 'wild');
           }
 
@@ -1253,12 +1243,12 @@ export const UnoGameView: React.FC<UnoGameViewProps> = ({
         const drawCount = event.count || 1;
         let drawnActual: UnoCard[];
         if (event.penalty) {
-          showSeatBubble(targetLocalIdx, `💥 ${drawCount} Ceza Kartı Çekti`, 2200);
+          showSeatBubble(targetLocalIdx, `${drawCount} Ceza Kartı Çekti`, 2200);
           drawnActual = deliverPenaltyCardsToPlayer(targetLocalIdx, drawCount);
         } else {
           drawnActual = drawCardsForPlayer(targetLocalIdx, drawCount);
-          showSeatBubble(targetLocalIdx, `📥 ${drawCount} Kart Çekti`);
-          pushActionLog(`📥 ${currentPlayers[targetLocalIdx]?.name || 'Rakip'} desteden kart çekti.`);
+          showSeatBubble(targetLocalIdx, `${drawCount} Kart Çekti`);
+          pushActionLog(`${currentPlayers[targetLocalIdx]?.name || 'Rakip'} desteden kart çekti.`);
         }
         // Host privately reveals the exact drawn cards (including any freshly recycled cards) to the drawing guest (C2)
         if (isHost && mpSlots && mpSlots[event.seatIndex]?.peerId && drawnActual.length > 0) {
@@ -1299,8 +1289,8 @@ export const UnoGameView: React.FC<UnoGameViewProps> = ({
         playersSyncRef.current = updatedWithUno;
         setPlayers(updatedWithUno);
         sound.playUnoShout();
-        showSeatBubble(targetLocalIdx, '🔥 RENQ DEDİ!', 2500);
-        triggerBanner(`🔥 ${currentPlayers[targetLocalIdx]?.name || 'Rakip'} "RENQ!" DEDİ!`, 'uno');
+        showSeatBubble(targetLocalIdx, 'RENQ DEDİ!', 2500);
+        triggerBanner(`${currentPlayers[targetLocalIdx]?.name || 'Rakip'} "RENQ!" DEDİ!`, 'uno');
       } else if (event.type === 'MP_UNO_PASS') {
         if (event.senderPeerId === multiplayerManager.instanceId) return;
         if (!isSenderAuthorized(event.seatIndex, event.senderPeerId)) return;
@@ -1308,7 +1298,7 @@ export const UnoGameView: React.FC<UnoGameViewProps> = ({
         const currentPlayers = playersSyncRef.current;
         const N = currentPlayers.length;
         const targetLocalIdx = (event.seatIndex - mySeatIndex + N) % N;
-        showSeatBubble(targetLocalIdx, '⏭️ Pas Geçti', 1800);
+        showSeatBubble(targetLocalIdx, 'Pas Geçti', 1800);
         advanceTurn(1);
       } else if (event.type === 'MP_EMOTE') {
         if (event.senderPeerId === multiplayerManager.instanceId) return;
@@ -1340,8 +1330,8 @@ export const UnoGameView: React.FC<UnoGameViewProps> = ({
         );
         playersSyncRef.current = updated;
         setPlayers(updated);
-        showSeatBubble(targetLocalIdx, '🤖 Bot Devraldı', 2500);
-        pushActionLog(`🤖 ${event.botName || 'Bot'} ayrılan oyuncunun koltuğunu devraldı!`);
+        showSeatBubble(targetLocalIdx, 'Bot Devraldı', 2500);
+        pushActionLog(`${event.botName || 'Bot'} ayrılan oyuncunun koltuğunu devraldı!`);
       } else if (event.type === 'PEER_DISCONNECTED') {
         // In 4-player online RENQ, Host seamlessly hands disconnected guest's seat to an AI bot so the match continues!
         const disconnectedPeerId = event.peerId;
@@ -1364,8 +1354,8 @@ export const UnoGameView: React.FC<UnoGameViewProps> = ({
             botAvatarId: droppedSlot.avatarId || 'wolf',
             senderPeerId: multiplayerManager.instanceId
           });
-          showSeatBubble(targetLocalIdx, '🤖 Bot Devraldı', 2500);
-          pushActionLog(`🤖 ${droppedSlot.name} bağlantısı koptu — Bot devraldı!`);
+          showSeatBubble(targetLocalIdx, 'Bot Devraldı', 2500);
+          pushActionLog(`${droppedSlot.name} bağlantısı koptu — Bot devraldı!`);
         } else {
           try { multiplayerManager.leaveRoom(false); } catch {}
           setMatchAbortedReason('Rakip masadan ayrıldı. Bağlantı koptu.');
@@ -1425,8 +1415,8 @@ export const UnoGameView: React.FC<UnoGameViewProps> = ({
 
     const penalty = gameStateSyncRef.current.pendingDrawPenalty || 0;
     if (penalty > 0) {
-      showSeatBubble(0, `💥 ${penalty} Ceza Kartı Çekildi`, 2400);
-      triggerBanner(`💥 Ceza olarak ${penalty} kart çektin ve sıran geçti!`, 'draw', 2600);
+      showSeatBubble(0, `${penalty} Ceza Kartı Çekildi`, 2400);
+      triggerBanner(`Ceza olarak ${penalty} kart çektin ve sıran geçti!`, 'draw', 2600);
       deliverPenaltyCardsToPlayer(0, penalty);
       return;
     }
@@ -1454,10 +1444,10 @@ export const UnoGameView: React.FC<UnoGameViewProps> = ({
         if (canPlayUnoCard(drawnCard, topDiscard, activeColor, 0)) {
           setIsAnimatingAction(false);
           setHasDrawnPlayableThisTurn(true);
-          showSeatBubble(0, `✨ ${cardTitle} Çekildi (Oynanabilir!)`, 2600);
-          triggerBanner(`✨ Çektiğin kart (${cardTitle}) oynanabilir! Tıkla veya Pas Geç.`, 'wild', 2800);
+          showSeatBubble(0, `${cardTitle} Çekildi (Oynanabilir!)`, 2600);
+          triggerBanner(`Çektiğin kart (${cardTitle}) oynanabilir! Tıkla veya Pas Geç.`, 'wild', 2800);
         } else {
-          showSeatBubble(0, `📥 ${cardTitle} Çekildi`, 1800);
+          showSeatBubble(0, `${cardTitle} Çekildi`, 1800);
           window.setTimeout(() => {
             setIsAnimatingAction(false);
             if (isMultiplayer) {
@@ -1490,7 +1480,7 @@ export const UnoGameView: React.FC<UnoGameViewProps> = ({
     sound.playClick();
     setHasDrawnPlayableThisTurn(false);
     setNewlyDrawnCardId(null);
-    showSeatBubble(0, '⏭️ Pas Geçti');
+    showSeatBubble(0, 'Pas Geçti');
     if (isMultiplayer) {
       multiplayerManager.send({
         type: 'MP_UNO_PASS',
@@ -1517,8 +1507,8 @@ export const UnoGameView: React.FC<UnoGameViewProps> = ({
         senderPeerId: multiplayerManager.instanceId
       });
     }
-    showSeatBubble(0, '🔥 RENQ DEDİ!', 2500);
-    triggerBanner('🔥 "RENQ!" DEDİNİZ!', 'uno');
+    showSeatBubble(0, 'RENQ DEDİ!', 2500);
+    triggerBanner('"RENQ!" DEDİNİZ!', 'uno');
     confetti({ particleCount: 75, spread: 70, origin: { y: 0.8 } });
   };
 
@@ -1552,8 +1542,8 @@ export const UnoGameView: React.FC<UnoGameViewProps> = ({
             playersSyncRef.current = updated;
             return updated;
           });
-          showSeatBubble(botIdx, '🔥 RENQ!', 2400);
-          triggerBanner(`🔥 ${currentBot.name} "RENQ!" DEDİ!`, 'uno');
+          showSeatBubble(botIdx, 'RENQ!', 2400);
+          triggerBanner(`${currentBot.name} "RENQ!" DEDİ!`, 'uno');
           if (isMultiplayer) {
             const botAbsSeat = (botIdx + mySeatIndex) % players.length;
             multiplayerManager.send({
@@ -1580,8 +1570,8 @@ export const UnoGameView: React.FC<UnoGameViewProps> = ({
         }
       } else {
         if (pendingPenalty > 0) {
-          showSeatBubble(botIdx, `💥 ${pendingPenalty} Ceza Çekiyor!`, 2200);
-          triggerBanner(`💥 ${currentBot.name} katlanan ${pendingPenalty} ceza kartını çekti!`, 'draw');
+          showSeatBubble(botIdx, `${pendingPenalty} Ceza Çekiyor!`, 2200);
+          triggerBanner(`${currentBot.name} katlanan ${pendingPenalty} ceza kartını çekti!`, 'draw');
           deliverPenaltyCardsToPlayer(botIdx, pendingPenalty);
           if (isMultiplayer) {
             const botAbsSeat = (botIdx + mySeatIndex) % players.length;
@@ -1595,7 +1585,7 @@ export const UnoGameView: React.FC<UnoGameViewProps> = ({
           }
         } else {
           setIsAnimatingAction(true);
-          showSeatBubble(botIdx, '📥 Kart Çekiyor...', 1800);
+          showSeatBubble(botIdx, 'Kart Çekiyor...', 1800);
           if (isMultiplayer) {
             const botAbsSeat = (botIdx + mySeatIndex) % players.length;
             multiplayerManager.send({
@@ -1796,8 +1786,8 @@ export const UnoGameView: React.FC<UnoGameViewProps> = ({
           (gameStateSyncRef.current.pendingDrawPenalty || 0) > 0 &&
           !gameStateSyncRef.current.isRoundOver
         ) {
-          showSeatBubble(0, `💥 ${pendingPenalty} Ceza Çekiyorsun!`, 2200);
-          triggerBanner(`⚠️ Karşılayacak kartın yok! +${pendingPenalty} ceza kartını çekiyorsun!`, 'draw');
+          showSeatBubble(0, `${pendingPenalty} Ceza Çekiyorsun!`, 2200);
+          triggerBanner(`Karşılayacak kartın yok! +${pendingPenalty} ceza kartını çekiyorsun!`, 'draw');
           deliverPenaltyCardsToPlayer(0, pendingPenalty);
         }
       }, 750);
@@ -2003,7 +1993,7 @@ export const UnoGameView: React.FC<UnoGameViewProps> = ({
               }`}
               title="Sıra Süresi"
             >
-              ⏱️ {turnTimeRemaining}s
+              {turnTimeRemaining}s
             </div>
           )}
 
@@ -2244,7 +2234,7 @@ export const UnoGameView: React.FC<UnoGameViewProps> = ({
                   {isUserTurn && (!hasAnyPlayableCard || (gameState.pendingDrawPenalty && gameState.pendingDrawPenalty > 0)) && !hasDrawnPlayableThisTurn && (
                     <div className="absolute -top-11 left-1/2 -translate-x-1/2 z-30 px-3.5 py-1 rounded-full bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-[11px] whitespace-nowrap shadow-[0_0_25px_rgba(245,158,11,0.9)] animate-bounce flex items-center gap-1">
                       <Hand className="w-3.5 h-3.5" />
-                      <span>{gameState.pendingDrawPenalty && gameState.pendingDrawPenalty > 0 ? `💥 ${t.renqDrawPenaltyAction.replace('{count}', String(gameState.pendingDrawPenalty))}` : t.renqDrawCardAction}</span>
+                      <span>{gameState.pendingDrawPenalty && gameState.pendingDrawPenalty > 0 ? `${t.renqDrawPenaltyAction.replace('{count}', String(gameState.pendingDrawPenalty))}` : t.renqDrawCardAction}</span>
                     </div>
                   )}
 
@@ -2450,7 +2440,7 @@ export const UnoGameView: React.FC<UnoGameViewProps> = ({
                       title="Kurucu"
                       className="text-amber-400 select-none text-xs drop-shadow-[0_0_6px_rgba(251,191,36,0.9)]"
                     >
-                      👑
+                      <Crown className="w-3.5 h-3.5" aria-hidden="true" />
                     </span>
                   )}
                   {isUserTurn && (
@@ -2472,7 +2462,7 @@ export const UnoGameView: React.FC<UnoGameViewProps> = ({
                 hasDrawnPlayableThisTurn ? (
                   <div className="flex items-center gap-2">
                     <span className="px-3.5 py-1.5 rounded-full text-xs font-black bg-amber-500/20 text-amber-200 border border-amber-400 animate-pulse">
-                      ✨ {t.renqCanPlayOrPass}
+                      {t.renqCanPlayOrPass}
                     </span>
                     <button
                       onClick={handleHumanPassAfterDraw}
@@ -2498,7 +2488,7 @@ export const UnoGameView: React.FC<UnoGameViewProps> = ({
                 )
               ) : (
                 <span className="px-3.5 py-1 rounded-full bg-slate-900/90 border border-white/10 text-xs font-bold text-slate-300">
-                  ⏳ {players[gameState.currentTurn]?.name || '...'}
+                  {players[gameState.currentTurn]?.name || '...'}
                 </span>
               )}
 
@@ -2510,7 +2500,7 @@ export const UnoGameView: React.FC<UnoGameViewProps> = ({
                   title={t.sendReaction}
                   className="p-2 rounded-xl bg-slate-950/85 hover:bg-slate-900 border border-white/20 hover:border-amber-400/60 text-amber-300 shadow-xl transition-all active:scale-95 cursor-pointer flex items-center justify-center"
                 >
-                  <span className="text-base sm:text-lg">💬</span>
+                  <MessageCircle className="w-5 h-5" aria-hidden="true" />
                 </button>
 
                 {showEmotePicker && (
@@ -2673,7 +2663,7 @@ export const UnoGameView: React.FC<UnoGameViewProps> = ({
                             : 'bg-emerald-950/90 text-emerald-300 border border-emerald-400/60'
                         }`}
                       >
-                        {isHovered ? '🚀 OYNA' : isNewlyDrawn ? '✨ YENİ' : '⚡ UYGUN'}
+                        {isHovered ? 'OYNA' : isNewlyDrawn ? 'YENİ' : 'UYGUN'}
                       </div>
                     )}
 

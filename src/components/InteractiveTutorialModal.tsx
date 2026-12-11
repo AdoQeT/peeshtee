@@ -73,9 +73,9 @@ const TUTORIAL_STEPS: TutorialStepConfig[] = [
       { id: 'tut-2-h3', suit: 'hearts', value: 12, symbol: 'Q', basePoints: 0, isSpecial: false, faceUp: true }
     ],
     correctCardId: 'tut-2-h2',
-    successBannerTr: '🔥 PİŞTİ! Tek karta eşleştiğin için +10 Puan kazandın!',
-    successBannerEn: '🔥 PİŞTİ! You matched a single card on the table for +10 Points!',
-    pointsLabel: '🔥 +10 Puan PİŞTİ!'
+    successBannerTr: 'PİŞTİ! Tek karta eşleştiğin için +10 Puan kazandın!',
+    successBannerEn: 'PİŞTİ! You matched a single card on the table for +10 Points!',
+    pointsLabel: '+10 Puan PİŞTİ!'
   },
   {
     id: 3,
@@ -98,9 +98,9 @@ const TUTORIAL_STEPS: TutorialStepConfig[] = [
       { id: 'tut-3-h3', suit: 'hearts', value: 8, symbol: '8', basePoints: 0, isSpecial: false, faceUp: true }
     ],
     correctCardId: 'tut-3-h2',
-    successBannerTr: '🃏 VALE SÜPÜRDÜ! Yerdeki değerli kartların hepsini hanene kattın.',
-    successBannerEn: '🃏 JACK SWEEP! You collected all the cards on the table.',
-    pointsLabel: '🃏 Vale Süpürdü (+4p)'
+    successBannerTr: 'VALE SÜPÜRDÜ! Yerdeki değerli kartların hepsini hanene kattın.',
+    successBannerEn: 'JACK SWEEP! You collected all the cards on the table.',
+    pointsLabel: 'Vale Süpürdü (+4p)'
   },
   {
     id: 4,
@@ -121,9 +121,9 @@ const TUTORIAL_STEPS: TutorialStepConfig[] = [
       { id: 'tut-4-h2', suit: 'spades', value: 4, symbol: '4', basePoints: 0, isSpecial: false, faceUp: true }
     ],
     correctCardId: 'tut-4-h1',
-    successBannerTr: '💎 Süper! Hem ♦10 (+3p) hem de altındaki ♣2 (+2p) kartını topladın!',
-    successBannerEn: '💎 Awesome! You captured both ♦10 (+3p) and ♣2 (+2p) underneath!',
-    pointsLabel: '💎 +5 Puan Hazine!'
+    successBannerTr: 'Süper! Hem ♦10 (+3p) hem de altındaki ♣2 (+2p) kartını topladın!',
+    successBannerEn: 'Awesome! You captured both ♦10 (+3p) and ♣2 (+2p) underneath!',
+    pointsLabel: '+5 Puan Hazine!'
   }
 ];
 

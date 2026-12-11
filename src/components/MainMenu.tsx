@@ -1,22 +1,6 @@
 import React, { useState } from 'react';
 import { BRAND_NAME, BRAND_GAMES } from '../config/brand';
-import {
-  Play,
-  Users,
-  BookOpen,
-  Settings as SettingsIcon,
-  Sparkles,
-  Swords,
-  Flame,
-  Trophy,
-  UserPlus,
-  Globe,
-  Shield,
-  Zap,
-  Mic,
-  CalendarCheck,
-  X
-} from 'lucide-react';
+import { Play, Users, BookOpen, Settings as SettingsIcon, Sparkles, Swords, Flame, Trophy, UserPlus, Globe, Shield, Zap, Mic, CalendarCheck, X, Spade, Crown } from 'lucide-react';
 import { sound } from '../core/audio/soundEngine';
 import { Card, GameSetupConfig, TableTheme } from '../types/game';
 import { CardView } from './CardView';
@@ -178,10 +162,9 @@ export const MainMenu: React.FC<MainMenuProps> = ({
 
       {/* Live Client Update Notification Pill */}
       {hasUpdate && (
-        <div className="relative z-30 w-full max-w-xl mx-auto mb-2 animate-bounce">
+        <div className="relative z-30 w-full max-w-xl mx-auto mb-2">
           <div className="flex items-center justify-between gap-3 px-4 py-2 rounded-2xl bg-gradient-to-r from-amber-500/25 via-emerald-500/20 to-cyan-500/25 border-2 border-emerald-400/80 shadow-[0_0_30px_rgba(16,185,129,0.35)] backdrop-blur-xl">
             <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-emerald-200">
-              <span className="text-base animate-pulse">🚀</span>
               <span>Yeni Güncelleme Yayında {latestVersion ? `(v${latestVersion})` : ''}!</span>
             </div>
             <button
@@ -199,9 +182,9 @@ export const MainMenu: React.FC<MainMenuProps> = ({
         {/* Brand Pill */}
         <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-950/90 border border-white/15 shadow-lg">
           <div className="w-6 h-6 rounded-lg bg-gradient-to-br from-amber-400 to-rose-500 flex items-center justify-center text-slate-950 font-black text-xs shadow-sm">
-            🂡
+            <Spade className="w-4 h-4" aria-hidden="true" />
           </div>
-          <span className="font-cyber font-black text-xs sm:text-sm tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-rose-300 to-cyan-300">
+          <span className="font-cyber font-black text-xs sm:text-sm tracking-wider text-amber-200">
             {BRAND_NAME}
           </span>
           <span className="hidden sm:inline text-xs font-mono text-slate-400 border-l border-white/10 pl-2">
@@ -232,7 +215,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                   title={t.founder}
                   className="text-amber-400 select-none text-sm drop-shadow-[0_0_6px_rgba(251,191,36,0.9)]"
                 >
-                  👑
+                  <Crown className="w-3.5 h-3.5" aria-hidden="true" />
                 </span>
               )}
               <span className="hidden sm:inline text-[10px] font-mono text-cyan-400">
@@ -276,13 +259,27 @@ export const MainMenu: React.FC<MainMenuProps> = ({
             <span className="hidden xl:inline">Discord</span>
           </a>
 
+          {/* Daily quests */}
+          <button
+            type="button"
+            onClick={() => {
+              sound.playClick();
+              setIsQuestsOpen(o => !o);
+            }}
+            className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs font-semibold text-slate-200 transition-colors cursor-pointer"
+            title={t.tabTasks || 'Görevler'}
+          >
+            <CalendarCheck className="w-3.5 h-3.5 text-slate-300" />
+            <span className="hidden md:inline">{t.tabTasks || 'Görevler'}</span>
+          </button>
+
           {/* Global Leaderboard Button */}
           <button
             onClick={() => handleClick(() => setIsLeaderboardOpen(true))}
-            className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-amber-950/85 hover:bg-amber-900 border border-amber-400/50 text-xs font-bold text-amber-200 transition-colors shadow-md cursor-pointer"
+            className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs font-semibold text-slate-200 transition-colors cursor-pointer"
             title={t.leaderboard || 'Liderlik Tablosu'}
           >
-            <Trophy className="w-3.5 h-3.5 text-amber-400" />
+            <Trophy className="w-3.5 h-3.5 text-slate-300" />
             <span className="hidden md:inline">{t.leaderboard || 'Sıralama'}</span>
           </button>
 
@@ -290,10 +287,10 @@ export const MainMenu: React.FC<MainMenuProps> = ({
           {onOpenGuild && (
             <button
               onClick={() => handleClick(onOpenGuild)}
-              className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-emerald-950/85 hover:bg-emerald-900 border border-emerald-400/50 text-xs font-bold text-emerald-200 transition-colors shadow-md cursor-pointer"
+              className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs font-semibold text-slate-200 transition-colors cursor-pointer"
               title="Lonca / Guild"
             >
-              <Shield className="w-3.5 h-3.5 text-emerald-400" />
+              <Shield className="w-3.5 h-3.5 text-slate-300" />
               <span className="hidden md:inline">Lonca</span>
             </button>
           )}
@@ -301,40 +298,40 @@ export const MainMenu: React.FC<MainMenuProps> = ({
           {/* Coming Soon Modal Button */}
           <button
             onClick={() => handleClick(() => setIsComingSoonOpen(true))}
-            className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-indigo-950/85 hover:bg-indigo-900 border border-indigo-400/40 text-xs font-bold text-indigo-200 transition-colors shadow-md cursor-pointer"
+            className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs font-semibold text-slate-200 transition-colors cursor-pointer"
             title={t.comingSoon}
           >
-            <Sparkles className="w-3.5 h-3.5 text-indigo-400" />
+            <Sparkles className="w-3.5 h-3.5 text-slate-300" />
             <span className="hidden md:inline">{t.comingSoon}</span>
           </button>
 
           {/* Nasıl Oynanır (Rules) Modal Button */}
           <button
             onClick={() => handleClick(onOpenRules)}
-            className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-slate-950/85 hover:bg-slate-900 border border-white/15 text-xs font-bold text-slate-200 transition-colors shadow-md cursor-pointer"
+            className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs font-semibold text-slate-200 transition-colors cursor-pointer"
             title="Nasıl Oynanır & Oyun Kuralları"
           >
-            <BookOpen className="w-3.5 h-3.5 text-cyan-400" />
+            <BookOpen className="w-3.5 h-3.5 text-slate-300" />
             <span className="hidden lg:inline">{t.howToPlay}</span>
           </button>
 
           {/* Settings Modal Button */}
           <button
             onClick={() => handleClick(onOpenSettings)}
-            className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-slate-950/85 hover:bg-slate-900 border border-white/15 text-xs font-bold text-slate-200 transition-colors shadow-md cursor-pointer"
+            className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs font-semibold text-slate-200 transition-colors cursor-pointer"
             title="Ayarlar & Sesler"
           >
-            <SettingsIcon className="w-3.5 h-3.5 text-pink-400" />
+            <SettingsIcon className="w-3.5 h-3.5 text-slate-300" />
             <span className="hidden lg:inline">{t.settings}</span>
           </button>
 
           {/* Social (Friends, Requests & Invites) Button — Top Right */}
           <button
             onClick={() => handleClick(onOpenFriends)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-950/90 hover:bg-emerald-900 border border-emerald-400/50 hover:border-emerald-300 text-xs font-black text-emerald-200 transition-all shadow-[0_0_15px_rgba(16,185,129,0.25)] cursor-pointer"
+            className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs font-semibold text-slate-200 transition-colors cursor-pointer"
             title="Sosyal — Arkadaşlar, İstekler & Canlı Maç Davetleri"
           >
-            <UserPlus className="w-3.5 h-3.5 text-emerald-400" />
+            <UserPlus className="w-3.5 h-3.5 text-slate-300" />
             <span className="hidden sm:inline">{t.social}</span>
             {userProfile.incomingFriendRequests && userProfile.incomingFriendRequests.length > 0 ? (
               <span className="px-1.5 py-0.2 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black animate-pulse">
@@ -349,32 +346,16 @@ export const MainMenu: React.FC<MainMenuProps> = ({
         </div>
       </header>
 
-      {/* Sleek Floating / Docked Side Quests Panel (Left Edge) */}
-      <div className="fixed left-3 sm:left-5 bottom-3 lg:bottom-auto lg:top-24 z-30 transition-all duration-300">
-        {isQuestsOpen ? (
-          <div className="w-60 max-w-[85vw] shadow-[0_15px_40px_rgba(0,0,0,0.8)] animate-in fade-in slide-in-from-left-4 duration-200">
-            <DailyQuestsWidget
-              userProfile={userProfile}
-              onProfileUpdated={onUpdateProfile}
-              onClose={() => setIsQuestsOpen(false)}
-            />
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => {
-              sound.playClick();
-              setIsQuestsOpen(true);
-            }}
-            className="flex items-center gap-2 px-3 py-2 rounded-2xl bg-slate-950/90 hover:bg-slate-900 border border-amber-400/40 text-xs font-cyber font-black text-amber-300 shadow-[0_4px_20px_rgba(0,0,0,0.6)] backdrop-blur-md cursor-pointer transition-all hover:scale-105 active:scale-95"
-            title={t.tabTasks || 'Görevler'}
-          >
-            <CalendarCheck className="w-4 h-4 text-amber-400" />
-            <span className="hidden sm:inline uppercase tracking-wider">{t.tabTasks || 'GÖREVLER'}</span>
-            <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
-          </button>
-        )}
-      </div>
+      {/* Daily quests: a quiet button, panel opens as a dropdown under the header */}
+      {isQuestsOpen && (
+        <div className="fixed left-3 sm:left-5 top-16 z-30 w-60 max-w-[85vw] shadow-[0_15px_40px_rgba(0,0,0,0.7)]">
+          <DailyQuestsWidget
+            userProfile={userProfile}
+            onProfileUpdated={onUpdateProfile}
+            onClose={() => setIsQuestsOpen(false)}
+          />
+        </div>
+      )}
 
       {/* Main Hero & Clean 2-Card Arcade Mode Selector */}
       <main className="relative z-10 w-full max-w-5xl flex flex-col items-center my-auto py-4">
@@ -392,19 +373,12 @@ export const MainMenu: React.FC<MainMenuProps> = ({
 
           {/* Center Title Block */}
           <div className="flex flex-col items-center text-center">
-            <div
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full border text-[10px] font-bold uppercase tracking-widest mb-2 shadow-sm ${
-                isSakura
-                  ? 'bg-pink-950/80 border-pink-400/40 text-pink-200'
-                  : 'bg-amber-950/80 border-amber-500/40 text-amber-300'
-              }`}
-            >
-              <Sparkles className="w-3 h-3 text-pink-300" />
-              <span>{t.arcadeHubBadge}</span>
+            <div className="text-[11px] font-semibold uppercase tracking-[0.3em] text-slate-400 mb-1">
+              {t.arcadeHubBadge}
             </div>
 
             <h1
-              className={`text-5xl sm:text-7xl font-arcade tracking-wider text-transparent bg-clip-text drop-shadow-[0_4px_25px_rgba(0,0,0,0.8)] ${
+              className={`text-5xl sm:text-7xl font-arcade tracking-wider text-transparent bg-clip-text  ${
                 isSakura
                   ? 'bg-gradient-to-b from-white via-pink-200 to-rose-400'
                   : 'bg-gradient-to-b from-white via-amber-200 to-amber-500'
@@ -414,7 +388,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
             </h1>
             <p
               className={`text-xs sm:text-sm font-cyber tracking-[0.28em] font-black -mt-1 ${
-                isSakura ? 'text-pink-300' : 'text-cyan-400'
+                isSakura ? 'text-pink-300' : 'text-slate-300'
               }`}
             >
               {t.arcadeSubtitle}
@@ -440,8 +414,6 @@ export const MainMenu: React.FC<MainMenuProps> = ({
         <div className="w-full grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* SECTION 1: SINGLEPLAYER (PİŞTİ & RENQ) */}
           <div className="flex flex-col justify-between rounded-3xl bg-slate-950/85 backdrop-blur-xl border border-white/15 hover:border-amber-400/50 p-5 sm:p-6 shadow-[0_20px_50px_rgba(0,0,0,0.75)] transition-all duration-300 relative overflow-hidden">
-            <div className="absolute -top-12 -left-12 w-40 h-40 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
-            <div className="absolute -bottom-12 -right-12 w-40 h-40 bg-rose-500/10 rounded-full blur-3xl pointer-events-none" />
 
             {/* Section Header */}
             <div className="flex items-center justify-between pb-3.5 mb-4 border-b border-white/10">
@@ -547,7 +519,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
               {/* Sub-card B: RENQ */}
               <div className="p-4 rounded-2xl bg-slate-900/85 border border-white/10 hover:border-rose-400/40 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-rose-500 via-amber-500 to-emerald-500 flex items-center justify-center text-slate-950 shadow-md font-black italic text-xs shrink-0">
+                  <div className="w-11 h-11 rounded-2xl bg-rose-500 flex items-center justify-center text-slate-950 shadow-md font-black italic text-xs shrink-0">
                     RENQ
                   </div>
                   <div>
@@ -567,7 +539,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
 
                 <button
                   onClick={() => handleClick(onStartUnoGame)}
-                  className="py-2.5 px-4 rounded-xl bg-gradient-to-r from-rose-500 via-amber-400 to-emerald-400 hover:from-rose-400 hover:to-emerald-300 text-slate-950 font-black text-xs font-cyber uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-[0_0_20px_rgba(244,63,94,0.3)] transition-all active:scale-95 cursor-pointer shrink-0"
+                  className="py-2.5 px-4 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-black text-xs font-cyber uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-[0_0_20px_rgba(244,63,94,0.3)] transition-all active:scale-95 cursor-pointer shrink-0"
                 >
                   <Flame className="w-4 h-4 text-slate-950" />
                   <span>{t.renqBtn}</span>

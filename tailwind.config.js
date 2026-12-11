@@ -6,6 +6,10 @@ export default {
   ],
   theme: {
     extend: {
+      screens: {
+        // Phones held sideways: the table has to fit in well under 520px of height.
+        short: { raw: '(max-height: 520px)' },
+      },
       animation: {
         'pisti-slam': 'pistiSlam 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards',
         'banner-pop': 'bannerPop 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards',

@@ -712,6 +712,37 @@ export const CardCountingOverlay: React.FC<Props> = ({
     onCountingDone
   ]);
 
+  // Fit both counting stations into whatever viewport we have, so labels and
+  // card rows never run into the HUD, each other or the score modal.
+  const oppStationRef = useRef<HTMLDivElement | null>(null);
+  const userStationRef = useRef<HTMLDivElement | null>(null);
+  const [fit, setFit] = useState({ scale: 1, margin: 108, bottomMargin: 108 });
+  useLayoutEffect(() => {
+    const measure = () => {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const short = vh < 520;
+      const margin = short ? 100 : vw < 640 ? 96 : 134;
+      const bottomMargin = short ? 54 : margin;
+      const modalH = short ? 0 : 240;
+      const stationH = short ? 170 : 188;
+      const naturalW = Math.max(
+        oppStationRef.current?.offsetWidth ?? 0,
+        userStationRef.current?.offsetWidth ?? 0,
+        640
+      );
+      const byW = (vw - 24) / naturalW;
+      const byH = (vh - margin - bottomMargin - modalH) / (stationH * 2);
+      const scale = Math.max(0.38, Math.min(1, byW, byH));
+      setFit(prev =>
+        Math.abs(prev.scale - scale) < 0.005 && prev.margin === margin && prev.bottomMargin === bottomMargin ? prev : { scale, margin, bottomMargin }
+      );
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [isActive, stepTick]);
+
   if (!isActive) return null;
 
   // Masaya inmiş (landed) kart sayısı:
@@ -815,18 +846,18 @@ export const CardCountingOverlay: React.FC<Props> = ({
 
       {/* ── 1. RAKİBİN MASADAKİ SAYIM İSTASYONU (Pencere/Kutu Yok — Doğrudan Çuha Üzerinde) ── */}
       <div
-        className={
-          isFourPlayers
-            ? 'absolute right-8 sm:right-24 top-1/2 pointer-events-none z-30 origin-center'
-            : 'absolute top-20 sm:top-28 left-1/2 pointer-events-none z-30 origin-center'
-        }
+        className={`absolute pointer-events-none z-30 transition-opacity duration-300 ${
+          isFourPlayers ? 'right-4 sm:right-16 top-1/2' : 'left-1/2'
+        } ${isDone ? 'opacity-35' : 'opacity-100'}`}
         style={{
+          top: isFourPlayers ? undefined : fit.margin,
+          transformOrigin: isFourPlayers ? 'center' : 'top center',
           transform: isFourPlayers
-            ? 'translateY(-50%) rotate(-90deg)'
-            : 'translateX(-50%)'
+            ? `translateY(-50%) rotate(-90deg) scale(${fit.scale})`
+            : `translateX(-50%) scale(${fit.scale})`
         }}
       >
-        <div className="flex items-center gap-3 sm:gap-4 p-1">
+        <div ref={oppStationRef} className="flex items-center gap-3 sm:gap-4 p-1 w-max">
           {/* Rakip Açılan Normal Deste */}
           <div className="flex flex-col items-center">
             <span className="text-[10px] font-mono text-slate-200 mb-1 font-bold drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)] bg-black/40 px-2 py-0.5 rounded-full backdrop-blur-sm">
@@ -894,7 +925,7 @@ export const CardCountingOverlay: React.FC<Props> = ({
                 +3P {t.majorityWord}
               </span>
             )}
-            {totalOppPistiPts > 0 && (
+            {isDone && totalOppPistiPts > 0 && (
               <span className="text-[10px] font-bold text-rose-300 mt-0.5">
                 +{totalOppPistiPts}P {effectiveOppPistiCount > 0 ? `${effectiveOppPistiCount}x ` : ''}Pişti
               </span>
@@ -906,7 +937,7 @@ export const CardCountingOverlay: React.FC<Props> = ({
       {/* ── 2. MASA MERKEZİ: YENİ NESİL SKOR KARTI & SONRAKİ EL BUTONU (Atlama butonu iptal edildi) ── */}
       <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none z-40">
         {isDone && (
-          <div className="flex flex-col items-center gap-3 p-4 sm:p-5 rounded-3xl bg-slate-950/92 backdrop-blur-xl border border-amber-400/40 shadow-[0_20px_60px_rgba(0,0,0,0.85),0_0_35px_rgba(245,158,11,0.2)] animate-in zoom-in-95 duration-200 pointer-events-auto min-w-[290px] sm:min-w-[350px]">
+          <div className="flex flex-col items-center gap-3 p-4 sm:p-5 rounded-3xl bg-slate-950/92 backdrop-blur-xl border border-amber-400/40 shadow-[0_20px_60px_rgba(0,0,0,0.85),0_0_35px_rgba(245,158,11,0.2)] animate-in zoom-in-95 duration-200 pointer-events-auto w-[min(92vw,380px)] max-h-[calc(100dvh-16px)] overflow-y-auto short:gap-1.5 short:p-2">
             {/* Visual Score Duel Pods (Bizim Puan vs Rakibin Puanı + Altında Toplam Puan) */}
             <div className="w-full flex items-center justify-between gap-2.5 sm:gap-3">
               {/* Left Pod: Our Score */}
@@ -973,7 +1004,7 @@ export const CardCountingOverlay: React.FC<Props> = ({
                       size="md"
                     />
                     <div className="absolute -top-2.5 -right-2 bg-amber-400 text-slate-950 text-[10px] font-black px-1.5 py-0.5 rounded-full shadow-md">
-                      👑 1.
+                      1.
                     </div>
                   </div>
                   <div className="flex items-center justify-center gap-1.5 text-amber-300 font-black text-xs sm:text-sm">
@@ -1002,7 +1033,7 @@ export const CardCountingOverlay: React.FC<Props> = ({
                                 : 'bg-slate-900/85 text-slate-400 border-slate-700/60'
                             }`}
                           >
-                            <span>{slot.isReady ? '✅' : '⏳'}</span>
+                            <span>{slot.isReady ? '' : ''}</span>
                             <span>{slot.name}</span>
                           </div>
                         ))}
@@ -1019,10 +1050,10 @@ export const CardCountingOverlay: React.FC<Props> = ({
                       <RotateCcw className="w-4 h-4" />
                       {isReadyForNextRound ? (
                         <span>
-                          ✅ {lang === 'tr' ? 'Rövanş İçin Hazır' : 'Ready for Rematch'} ({readySeatsCount}/{totalHumanPlayersCount})
+                          {lang === 'tr' ? 'Rövanş İçin Hazır' : 'Ready for Rematch'} ({readySeatsCount}/{totalHumanPlayersCount})
                         </span>
                       ) : (
-                        <span>{lang === 'tr' ? '🔥 Rövanş İste (Hazır)' : '🔥 Request Rematch (Ready)'}</span>
+                        <span>{lang === 'tr' ? 'Rövanş İste (Hazır)' : 'Request Rematch (Ready)'}</span>
                       )}
                     </button>
                   </div>
@@ -1051,7 +1082,7 @@ export const CardCountingOverlay: React.FC<Props> = ({
                             : 'bg-slate-900/85 text-slate-400 border-slate-700/60'
                         }`}
                       >
-                        <span>{slot.isReady ? '✅' : '⏳'}</span>
+                        <span>{slot.isReady ? '' : ''}</span>
                         <span>{slot.name}</span>
                       </div>
                     ))}
@@ -1067,7 +1098,7 @@ export const CardCountingOverlay: React.FC<Props> = ({
                 >
                   {isReadyForNextRound ? (
                     <>
-                      <span>✅ {t.ready}</span>
+                      <span>{t.ready}</span>
                       <span className="text-emerald-100 font-mono text-xs">
                         ({readySeatsCount}/{totalHumanPlayersCount} {t.readyRatio})
                       </span>
@@ -1094,8 +1125,15 @@ export const CardCountingOverlay: React.FC<Props> = ({
       </div>
 
       {/* ── 3. KULLANICININ MASADAKİ SAYIM İSTASYONU (Pencere/Kutu Yok — Doğrudan Çuha Üzerinde) ── */}
-      <div className="absolute bottom-20 sm:bottom-28 left-1/2 -translate-x-1/2 pointer-events-none z-30">
-        <div className="flex items-center gap-3 sm:gap-4 p-1">
+      <div
+        className={`absolute left-1/2 pointer-events-none z-30 transition-opacity duration-300 ${isDone ? 'opacity-35' : 'opacity-100'}`}
+        style={{
+          bottom: fit.bottomMargin,
+          transformOrigin: 'bottom center',
+          transform: `translateX(-50%) scale(${fit.scale})`
+        }}
+      >
+        <div ref={userStationRef} className="flex items-center gap-3 sm:gap-4 p-1 w-max">
           {/* Kullanıcı Açılan Normal Deste */}
           <div className="flex flex-col items-center">
             <span className="text-[10px] font-mono text-slate-200 mb-1 font-bold drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)] bg-black/40 px-2 py-0.5 rounded-full backdrop-blur-sm">
@@ -1163,7 +1201,7 @@ export const CardCountingOverlay: React.FC<Props> = ({
                 +3P {t.majorityWord}
               </span>
             )}
-            {totalUserPistiPts > 0 && (
+            {isDone && totalUserPistiPts > 0 && (
               <span className="text-[10px] font-bold text-amber-300 mt-0.5">
                 +{totalUserPistiPts}P {effectiveUserPistiCount > 0 ? `${effectiveUserPistiCount}x ` : ''}Pişti
               </span>

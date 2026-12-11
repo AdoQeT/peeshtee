@@ -68,7 +68,7 @@ export const UnoOpponentSeat: React.FC<UnoOpponentSeatProps> = React.memo(({
       {/* Active Turn Glowing Beacon */}
       {isTurn && (
         <div className="absolute -top-7 left-1/2 -translate-x-1/2 z-40 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 text-slate-950 font-black text-[9px] uppercase tracking-wider shadow-[0_0_20px_rgba(245,158,11,0.95)] animate-bounce flex items-center gap-1 whitespace-nowrap">
-          ⚡ {t.renqYourTurnTitle ? t.renqYourTurnTitle.slice(0, 10).toUpperCase() : 'SIRADA'}
+          {t.renqYourTurnTitle ? t.renqYourTurnTitle.slice(0, 10).toUpperCase() : 'SIRADA'}
         </div>
       )}
 
@@ -78,12 +78,12 @@ export const UnoOpponentSeat: React.FC<UnoOpponentSeatProps> = React.memo(({
           <Flame className="w-3 h-3 text-yellow-300 fill-yellow-300 animate-pulse" />
           <span>
             {lang === 'tr'
-              ? '⚠️ 1 KART KALDI!'
+              ? '1 KART KALDI!'
               : lang === 'de'
-              ? '⚠️ NUR 1 KARTE!'
+              ? 'NUR 1 KARTE!'
               : lang === 'es'
-              ? '⚠️ ¡ÚLTIMA CARTA!'
-              : '⚠️ LAST CARD!'}
+              ? '¡ÚLTIMA CARTA!'
+              : 'LAST CARD!'}
           </span>
         </div>
       )}
@@ -123,7 +123,7 @@ export const UnoOpponentSeat: React.FC<UnoOpponentSeatProps> = React.memo(({
             </span>
             {player.hasCalledUno && (
               <span className="px-1.5 py-0.5 rounded bg-gradient-to-r from-red-600 to-amber-500 text-[9px] font-black text-white animate-pulse">
-                🔥 RENQ!
+                RENQ!
               </span>
             )}
           </div>

@@ -12,23 +12,7 @@ import {
 } from '../features/profile/profileManager';
 import { ACHIEVEMENTS } from '../features/progression/achievements';
 import { AvatarBadge } from './AvatarBadge';
-import {
-  User,
-  Trophy,
-  Flame,
-  Zap,
-  Check,
-  X,
-  Sparkles,
-  Upload,
-  Trash2,
-  Camera,
-  KeyRound,
-  History,
-  Gamepad2,
-  Clock,
-  Lock
-} from 'lucide-react';
+import { User, Trophy, Flame, Zap, Check, X, Sparkles, Upload, Trash2, Camera, KeyRound, History, Gamepad2, Clock, Lock, Crown } from 'lucide-react';
 import { sound } from '../core/audio/soundEngine';
 import { getLanguage, onLanguageChange, translations, Language } from '../utils/i18n';
 
@@ -87,7 +71,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
     const ok = await grantOwnerAccess();
     if (ok) {
       const updated = getUserProfile();
-      setOwnerFeedback(`👑 Kurucu doğrulaması başarılı! Hoş geldin ${updated.name}.`);
+      setOwnerFeedback(`Kurucu doğrulaması başarılı! Hoş geldin ${updated.name}.`);
       setName(updated.name);
       onUpdateProfile(updated);
       window.setTimeout(() => {
@@ -95,7 +79,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
         setOwnerFeedback(null);
       }, 1600);
     } else {
-      setOwnerFeedback(`❌ Bu hesap yönetici listesinde değil. UID: ${auth.currentUser?.uid || 'bağlantı yok'}`);
+      setOwnerFeedback(`Bu hesap yönetici listesinde değil. UID: ${auth.currentUser?.uid || 'bağlantı yok'}`);
     }
   };
 
@@ -294,7 +278,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                           title="Doğrulanmış Kurucu"
                           className="text-amber-400 select-none text-base drop-shadow-[0_0_8px_rgba(251,191,36,0.9)]"
                         >
-                          👑
+                          <Crown className="w-3.5 h-3.5" aria-hidden="true" />
                         </span>
                       ) : !isInspectingOther ? (
                         <button
@@ -303,7 +287,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                           className="text-slate-600 hover:text-amber-400 text-xs px-1 cursor-pointer transition-colors"
                           title="Kurucu Yetkilendirmesi"
                         >
-                          👑
+                          <Crown className="w-3.5 h-3.5" aria-hidden="true" />
                         </button>
                       ) : null}
                     </h3>
@@ -488,7 +472,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                   <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800">
                     <span className="text-slate-400 text-[10px] block">Kazanma Serisi (Streak)</span>
                     <span className="text-sm font-black text-amber-400 font-cyber">
-                      🔥 {activeProfile.stats.currentStreak || 0}{' '}
+                      {activeProfile.stats.currentStreak || 0}{' '}
                       <span className="text-xs text-slate-400 font-normal">
                         (En İyi: {activeProfile.stats.bestWinStreak || 0})
                       </span>
@@ -497,7 +481,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                   <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800">
                     <span className="text-slate-400 text-[10px] block">Tek Maç Rekor Pişti</span>
                     <span className="text-sm font-black text-rose-400 font-cyber">
-                      💥 {activeProfile.stats.recordPistiCount || 0} Pişti
+                      {activeProfile.stats.recordPistiCount || 0} Pişti
                     </span>
                   </div>
                   <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800">
@@ -553,7 +537,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                                 : 'bg-rose-500/20 text-rose-300 border border-rose-400/30'
                             }`}
                           >
-                            {record.gameType === 'uno' ? '🔥' : '🎴'}
+                            {record.gameType === 'uno' ? '' : ''}
                           </div>
                           <div>
                             <div className="flex items-center gap-2">
@@ -577,7 +561,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                               </span>
                               {record.pistiCount !== undefined && record.pistiCount > 0 && (
                                 <span className="text-amber-400 font-bold">
-                                  ⚡ {record.pistiCount} Pişti
+                                  {record.pistiCount} Pişti
                                 </span>
                               )}
                             </div>

@@ -1,7 +1,5 @@
 import React, { useLayoutEffect, useRef } from 'react';
-import gsap from 'gsap';
 import { cardPhysics, type CardFlightParams } from '../../core/physics/cardPhysicsEngine';
-import type { MotionFrame } from '../../motion/path';
 
 /** Everything the physics engine needs, plus timing. Shared by every card game. */
 export type FlightSpec = {
@@ -47,33 +45,19 @@ const faceStyle = (rotateY: number): React.CSSProperties => ({
   transform: `rotateY(${rotateY}deg)`
 });
 
-const easeInOutCubic = (t: number) =>
-  t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-
-const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-
-function frameTransform(f: MotionFrame) {
-  return (
-    `translate3d(${f.x.toFixed(2)}px, ${f.y.toFixed(2)}px, 0) translate(-50%, -50%) ` +
-    `rotate(${f.rot.toFixed(2)}deg) rotateX(${f.pitch.toFixed(2)}deg) ` +
-    `rotateZ(${f.roll.toFixed(2)}deg) scale(${f.scale.toFixed(3)})`
-  );
-}
-
-function shadowTransform(f: MotionFrame) {
-  return (
-    `translate3d(${f.shadowX.toFixed(2)}px, ${f.shadowY.toFixed(2)}px, 0) ` +
-    `translate(-50%, -50%) rotate(${f.rot.toFixed(2)}deg) scale(${f.shadowScale.toFixed(3)})`
-  );
-}
+/** Table feedback when a card touches down: ring size, strength, timing and haptic pulse. */
+const IMPACT: Partial<
+  Record<NonNullable<FlightSpec['motionType']>, { scale: number; opacity: number; ms: number; at: number; haptic?: number }>
+> = {
+  play: { scale: 1.9, opacity: 0.22, ms: 380, at: 0.78, haptic: 8 },
+  pisti_slam: { scale: 3.4, opacity: 0.4, ms: 560, at: 0.58, haptic: 28 }
+};
 
 /**
  * One card flying across the screen with a flip.
  *
- * The path is sampled by the pure motion engine, then played by a GSAP timeline
- * so every flight shares one ticker with the rest of the choreography. Only
- * `transform` and `opacity` are written — no layout, no filters.
+ * The path is sampled by the pure motion engine and played with the Web Animations
+ * API, so it runs on the compositor. Only `transform` and `opacity` are animated.
  */
 export function FlyingCard3D({
   id,
@@ -89,6 +73,7 @@ export function FlyingCard3D({
   const outerRef = useRef<HTMLDivElement | null>(null);
   const innerRef = useRef<HTMLDivElement | null>(null);
   const shadowRef = useRef<HTMLDivElement | null>(null);
+  const ringRef = useRef<HTMLDivElement | null>(null);
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
 
@@ -98,6 +83,7 @@ export function FlyingCard3D({
   const arcHeight = flight.arcHeight ?? defaultArcHeight;
 
   useLayoutEffect(() => {
+    let hapticTimer = 0;
     const el = outerRef.current;
     if (!el) return;
 
@@ -105,10 +91,9 @@ export function FlyingCard3D({
       { ...flight, startScale, targetScale, arcHeight },
       duration
     );
-    const frames = plan.frames;
-    const last = frames.length - 1;
     const inner = innerRef.current;
     const shadow = shadowRef.current;
+    const ring = ringRef.current;
 
     let finished = false;
     const complete = () => {
@@ -118,49 +103,49 @@ export function FlyingCard3D({
       }
     };
 
-    const apply = (t: number) => {
-      const idx = clamp(Math.round(t * last), 0, last);
-      const f = frames[idx];
-      if (!f) return;
-      el.style.transform = frameTransform(f);
-      if (shadow) {
-        shadow.style.transform = shadowTransform(f);
-        shadow.style.opacity = String(f.shadowOpacity);
-      }
-      if (inner && plan.flipWindow) {
-        const { begin, end, from, to } = plan.flipWindow;
-        const raw = clamp((t - begin) / Math.max(0.0001, end - begin), 0, 1);
-        inner.style.transform = `rotateY(${lerp(from, to, easeInOutCubic(raw)).toFixed(1)}deg)`;
-      }
+    // The flight is played by the browser's own animation timeline: it runs off the
+    // main thread, so React renders and game logic can't make a card stutter.
+    const animations: Animation[] = [];
+    const opts: KeyframeAnimationOptions = {
+      duration: plan.durationMs,
+      easing: 'linear',
+      fill: 'both'
     };
+    const main = el.animate(plan.keyframes, opts);
+    animations.push(main);
+    if (shadow && plan.shadowKeyframes) animations.push(shadow.animate(plan.shadowKeyframes, opts));
+    if (inner && plan.flipKeyframes) animations.push(inner.animate(plan.flipKeyframes, opts));
 
-    apply(0);
-
+    // Table feedback at the moment of touchdown.
+    const impact = IMPACT[flight.motionType ?? 'deal'];
     const reduced = plan.durationMs <= 2;
-    const tl = gsap.timeline({
-      paused: false,
-      onComplete: complete
-    });
-    const progress = { p: 0 };
-    tl.to(progress, {
-      p: 1,
-      duration: Math.max(plan.durationMs, 1) / 1000,
-      ease: 'none',
-      onUpdate: () => apply(progress.p)
-    });
-
-    if (reduced) {
-      apply(1);
-      tl.progress(1);
+    if (ring && impact && !reduced) {
+      const ringAnim = ring.animate(
+        [
+          { opacity: 0, transform: `translate3d(${flight.targetX}px, ${flight.targetY}px, 0) translate(-50%, -50%) scale(0.55)` },
+          { opacity: impact.opacity, transform: `translate3d(${flight.targetX}px, ${flight.targetY}px, 0) translate(-50%, -50%) scale(0.8)`, offset: 0.18 },
+          { opacity: 0, transform: `translate3d(${flight.targetX}px, ${flight.targetY}px, 0) translate(-50%, -50%) scale(${impact.scale})` }
+        ],
+        { duration: impact.ms, delay: plan.durationMs * impact.at, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)', fill: 'both' }
+      );
+      animations.push(ringAnim);
+      if (impact.haptic && typeof navigator !== 'undefined' && navigator.vibrate) {
+        const timer = window.setTimeout(() => navigator.vibrate?.(impact.haptic ?? 0), plan.durationMs * impact.at);
+        hapticTimer = timer;
+      }
     }
 
-    // Backgrounded tabs can stall the ticker; guarantee the game moves on.
+    main.onfinish = complete;
+    if (reduced) complete();
+
+    // Backgrounded tabs can pause animations; guarantee the game moves on.
     const fallbackTimer = window.setTimeout(complete, plan.durationMs + 90);
 
     return () => {
       finished = true;
       window.clearTimeout(fallbackTimer);
-      tl.kill();
+      if (hapticTimer) window.clearTimeout(hapticTimer);
+      animations.forEach(a => a.cancel());
       if (shadow) shadow.style.opacity = '0';
     };
     // The flight is fully described by these numbers; `flight` itself is a new object each render.
@@ -210,6 +195,25 @@ export function FlyingCard3D({
           willChange: 'transform, opacity'
         }}
         className={sizeClass}
+      />
+      <div
+        ref={ringRef}
+        aria-hidden="true"
+        style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          zIndex: zIndex - 1,
+          width: 120,
+          height: 120,
+          borderRadius: '50%',
+          pointerEvents: 'none',
+          opacity: 0,
+          transform: `translate3d(${flight.targetX}px, ${flight.targetY}px, 0) translate(-50%, -50%) scale(0.55)`,
+          border: '2px solid rgba(255,255,255,0.55)',
+          boxShadow: '0 0 24px rgba(255,255,255,0.18)',
+          willChange: 'transform, opacity'
+        }}
       />
       <div
         ref={outerRef}

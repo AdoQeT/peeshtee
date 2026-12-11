@@ -77,7 +77,7 @@ const INITIAL_SETTINGS: GameSettings = {
   aiDifficulty: 'medium',
   playerCount: 2,
   fiveRuleEnabled: false,
-  dealSpeed: 'cinematic',
+  dealSpeed: 'normal',
   graphicsQuality: 'auto',
   reduceMotion: false
 };
@@ -410,16 +410,16 @@ export default function App() {
       sound.playClick();
       setUserProfile(getUserProfile());
       if (notice.id?.startsWith('fr-rem')) {
-        showDevToast(`👋 ${notice.fromName} (#${notice.fromFriendCode}) seni arkadaş listesinden çıkardı.`);
+        showDevToast(`${notice.fromName} (#${notice.fromFriendCode}) seni arkadaş listesinden çıkardı.`);
       } else {
-        showDevToast(`🤝 ${notice.fromName} (#${notice.fromFriendCode}) ile artık arkadaşsınız!`);
+        showDevToast(`${notice.fromName} (#${notice.fromFriendCode}) ile artık arkadaşsınız!`);
       }
     });
 
     const unsubReq = friendNetwork.onFriendRequest(req => {
       sound.playMatchSweep();
       setUserProfile(getUserProfile());
-      showDevToast(`📨 ${req.fromName} (#${req.fromFriendCode}) sana arkadaşlık isteği gönderdi!`);
+      showDevToast(`${req.fromName} (#${req.fromFriendCode}) sana arkadaşlık isteği gönderdi!`);
     });
 
     return () => {
@@ -570,13 +570,13 @@ export default function App() {
         e.preventDefault();
         if (isMultiplayerGameRef.current) {
           sound.playClick();
-          showDevToast('🔒 Çok oyunculu modda elleri görme hilesi engellenmiştir');
+          showDevToast('Çok oyunculu modda elleri görme hilesi engellenmiştir');
           return;
         }
         setDevSeeAllHands(prev => {
           const next = !prev;
           sound.playClick();
-          showDevToast(next ? '👁️ DEV TEST MODU: TÜM ELLER AÇIK' : '🔒 DEV TEST MODU: NORMAL GÖRÜNÜM');
+          showDevToast(next ? 'DEV TEST MODU: TÜM ELLER AÇIK' : 'DEV TEST MODU: NORMAL GÖRÜNÜM');
           return next;
         });
       }
@@ -632,7 +632,7 @@ export default function App() {
     >
     <div
       ref={shellRef}
-      className={`relative min-h-screen w-full flex flex-col justify-between overflow-hidden bg-slate-950 font-sans transition-transform duration-100 ${
+      className={`relative min-h-screen short:h-[100dvh] w-full flex flex-col justify-between overflow-hidden bg-slate-950 font-sans transition-transform duration-100 ${
         isShaking ? 'animate-shake' : ''
       }`}
     >
@@ -657,7 +657,7 @@ export default function App() {
       {screen === 'menu' && activeMatchRecovery && (
         <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-slate-900/95 border border-amber-400 text-white shadow-2xl flex items-center gap-3 animate-in slide-in-from-top">
           <span className="text-xs font-bold text-amber-300">
-            ⚡ Kesintiye uğrayan bir maçın var (#{activeMatchRecovery})
+            Kesintiye uğrayan bir maçın var (#{activeMatchRecovery})
           </span>
           <button
             onClick={() => {
@@ -862,7 +862,7 @@ export default function App() {
       {screen !== 'menu' && isMultiplayerGame && isSpectator && (
         <div className="fixed top-14 left-1/2 -translate-x-1/2 z-50 px-4 py-1.5 rounded-full bg-purple-950/90 border border-purple-400/60 text-purple-200 text-xs font-black tracking-wide shadow-[0_8px_25px_rgba(0,0,0,0.65)] backdrop-blur-md flex items-center gap-2 pointer-events-none">
           <span className="w-2 h-2 rounded-full bg-purple-400 animate-pulse" />
-          <span>👁️ SEYİRCİ MODU — Maçı Canlı İzliyorsun</span>
+          <span>SEYİRCİ MODU — Maçı Canlı İzliyorsun</span>
         </div>
       )}
 
@@ -1134,7 +1134,7 @@ export default function App() {
         onDisableDevPeek={() => {
           setDevSeeAllHands(false);
           sound.playClick();
-          showDevToast('🔒 DEV TEST MODU: NORMAL GÖRÜNÜM');
+          showDevToast('DEV TEST MODU: NORMAL GÖRÜNÜM');
         }}
         isSurrenderModalOpen={isSurrenderModalOpen}
         onCloseSurrenderModal={() => setIsSurrenderModalOpen(false)}

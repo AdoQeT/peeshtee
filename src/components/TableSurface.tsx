@@ -2,7 +2,8 @@ import React, { useMemo } from 'react';
 import { Card, TableTheme, Player, OnTableCountState } from '../types/game';
 import { CardView, CardBackSurface, CardFrontSurface, CARD_DIMENSIONS } from './CardView';
 import { AvatarBadge } from './AvatarBadge';
-import { Flame, Clock, Sparkles, RotateCcw, Scissors } from 'lucide-react';
+import { Flame, Clock, Sparkles, RotateCcw, Scissors, MessageCircle } from 'lucide-react';
+import { DeckCutStage } from './table/DeckCutStage';
 import { DetailedRoundScore } from '../core/rules';
 import { AmbientParticles } from './AmbientParticles';
 import { getAvatarPreset } from '../features/profile/profileManager';
@@ -154,80 +155,10 @@ export const TableSurface: React.FC<TableSurfaceProps> = React.memo(({
 
   const [showEmotePicker, setShowEmotePicker] = React.useState(false);
   const [hoveredHandCardId, setHoveredHandCardId] = React.useState<string | null>(null);
-  const [hoveredCutIndex, setHoveredCutIndex] = React.useState<number | null>(null);
-  const hoveredCutIndexRef = React.useRef<number | null>(null);
-  hoveredCutIndexRef.current = hoveredCutIndex;
-  const cutMoveRafRef = React.useRef<number | null>(null);
-  const [isSpread, setIsSpread] = React.useState<boolean>(false);
-  const spreadContainerRef = React.useRef<HTMLDivElement | null>(null);
-
-  React.useEffect(() => {
-    return () => {
-      if (cutMoveRafRef.current !== null) cancelAnimationFrame(cutMoveRafRef.current);
-    };
-  }, []);
-
-  const updateHoveredCutFromClientX = React.useCallback((clientX: number) => {
-    if (cutMoveRafRef.current !== null) return;
-    cutMoveRafRef.current = requestAnimationFrame(() => {
-      cutMoveRafRef.current = null;
-      const el = spreadContainerRef.current;
-      if (!el) return;
-      const rect = el.getBoundingClientRect();
-      if (rect.width <= 0) return;
-      const relX = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-      const targetIdx = Math.min(51, Math.max(1, Math.floor(relX * 52)));
-      if (targetIdx !== hoveredCutIndexRef.current) {
-        sound.playCardHover();
-        setHoveredCutIndex(targetIdx);
-      }
-    });
-  }, []);
-
-  const handleCutMouseMove = React.useCallback(
-    (e: React.MouseEvent<HTMLDivElement>) => {
-      if (deckCutState?.step !== 'waiting_cut' || !deckCutState.isHumanCutter) return;
-      updateHoveredCutFromClientX(e.clientX);
-    },
-    [deckCutState?.step, deckCutState?.isHumanCutter, updateHoveredCutFromClientX]
-  );
-
-  const handleCutTouchMove = React.useCallback(
-    (e: React.TouchEvent<HTMLDivElement>) => {
-      if (deckCutState?.step !== 'waiting_cut' || !deckCutState.isHumanCutter) return;
-      const touch = e.touches[0];
-      if (!touch) return;
-      updateHoveredCutFromClientX(touch.clientX);
-    },
-    [deckCutState?.step, deckCutState?.isHumanCutter, updateHoveredCutFromClientX]
-  );
-
-  React.useEffect(() => {
-    if (deckCutState?.isActive && deckCutState.step === 'waiting_cut') {
-      const timer = window.setTimeout(() => setIsSpread(true), 50);
-      return () => window.clearTimeout(timer);
-    } else if (!deckCutState?.isActive) {
-      setIsSpread(false);
-      setHoveredCutIndex(null);
-    }
-  }, [deckCutState?.isActive, deckCutState?.step]);
-
-  // Automated Bot Virtual Riffle Sweep when AI/Opponent is cutting the deck
-  React.useEffect(() => {
-    if (!deckCutState?.isActive || deckCutState.step !== 'waiting_cut' || deckCutState.isHumanCutter) {
-      return;
-    }
-    const waypoints = [12, 18, 25, 32, 37, 30, 24];
-    let stepIdx = 0;
-    const interval = window.setInterval(() => {
-      if (stepIdx < waypoints.length) {
-        sound.playCardHover();
-        setHoveredCutIndex(waypoints[stepIdx]);
-        stepIdx++;
-      }
-    }, 140);
-    return () => window.clearInterval(interval);
-  }, [deckCutState?.isActive, deckCutState?.step, deckCutState?.isHumanCutter]);
+  // Drag-to-play: a hand card follows the pointer; letting go well above the hand throws it.
+  const [dragCard, setDragCard] = React.useState<{ id: string; dx: number; dy: number } | null>(null);
+  const dragStartRef = React.useRef<{ id: string; x: number; y: number; moved: boolean } | null>(null);
+  const suppressClickRef = React.useRef(false);
   const isFourPlayers = players.length === 4;
   const user = players[0];
   const isCountingActive = Boolean(onTableCountState?.isActive || onTableCountState?.isDone);
@@ -291,6 +222,10 @@ export const TableSurface: React.FC<TableSurfaceProps> = React.memo(({
     tiltAngle: number,
     e: React.MouseEvent<HTMLDivElement>
   ) => {
+    if (suppressClickRef.current) {
+      suppressClickRef.current = false;
+      return;
+    }
     if (!isPlayerTurn) return;
     const rect = e.currentTarget.getBoundingClientRect();
     onPlayCard(card, rect, tiltAngle);
@@ -325,8 +260,8 @@ export const TableSurface: React.FC<TableSurfaceProps> = React.memo(({
     const isSideSeat = isFourPlayers && (playerIdx === 1 || playerIdx === 3);
     const sideRotDeg = playerIdx === 3 ? 90 : playerIdx === 1 ? -90 : 0;
     const boxSize = compact || isSideSeat
-      ? 'w-[64px] h-[92px] sm:w-[70px] sm:h-[100px]'
-      : 'w-[88px] h-[128px] sm:w-24 sm:h-36';
+      ? 'w-[64px] h-[92px] sm:w-[70px] sm:h-[100px] short:w-[44px] short:h-[64px]'
+      : 'w-[88px] h-[128px] sm:w-24 sm:h-36 short:w-[58px] short:h-[84px]';
 
     return (
       <div className="relative flex items-center justify-center">
@@ -388,8 +323,8 @@ export const TableSurface: React.FC<TableSurfaceProps> = React.memo(({
     const isSideSeat = isFourPlayers && (playerIdx === 1 || playerIdx === 3);
     const sideRotDeg = playerIdx === 3 ? 90 : playerIdx === 1 ? -90 : 0;
     const boxSize = compact || isSideSeat
-      ? 'w-[64px] h-[92px] sm:w-[70px] sm:h-[100px]'
-      : 'w-[88px] h-[128px] sm:w-24 sm:h-36';
+      ? 'w-[64px] h-[92px] sm:w-[70px] sm:h-[100px] short:w-[44px] short:h-[64px]'
+      : 'w-[88px] h-[128px] sm:w-24 sm:h-36 short:w-[58px] short:h-[84px]';
 
     return (
       <div
@@ -451,7 +386,7 @@ export const TableSurface: React.FC<TableSurfaceProps> = React.memo(({
 
   return (
     <div
-      className={`relative flex-1 w-full max-w-6xl mx-auto flex flex-col justify-between items-center py-2 sm:py-3 px-2 sm:px-6 select-none rounded-3xl border-4 shadow-[inset_0_0_80px_rgba(0,0,0,0.75),0_25px_60px_rgba(0,0,0,0.8)] transition-colors duration-500 ${getThemeBg()}`}
+      className={`relative flex-1 min-h-0 w-full max-w-6xl mx-auto flex flex-col justify-between items-center py-2 sm:py-3 short:py-1 px-2 sm:px-6 select-none rounded-3xl border-4 shadow-[inset_0_0_80px_rgba(0,0,0,0.75),0_25px_60px_rgba(0,0,0,0.8)] transition-colors duration-500 ${getThemeBg()}`}
     >
       {/* Enriched Theme Atmosphere, Felt Textures & Ambient Watermarks */}
       <TableAtmosphere theme={theme} />
@@ -570,7 +505,7 @@ export const TableSurface: React.FC<TableSurfaceProps> = React.memo(({
       {/* =========================================================
           1. TOP OPPONENT / 2v2 PARTNER AREA (Fixed 3-Column Lock)
          ========================================================= */}
-      <div className="relative z-10 flex items-center justify-center gap-6 sm:gap-12 w-full max-w-4xl mx-auto px-2 pt-2">
+      <div className="relative z-10 flex items-center justify-center gap-6 sm:gap-12 w-full max-w-4xl mx-auto px-2 pt-2 short:pt-0">
         {/* Left: Top Opponent Collected Pile */}
         <div className="w-24 sm:w-28 flex justify-end shrink-0">
           {renderCollectedPile(topOpponent, topOpponentIdx, 'bottom')}
@@ -597,7 +532,7 @@ export const TableSurface: React.FC<TableSurfaceProps> = React.memo(({
             ref={el => {
               tableRefs.current.handEls[topOpponentIdx] = el;
             }}
-            className="flex justify-center items-center min-h-[96px] sm:min-h-[116px] min-w-[170px] -space-x-6 sm:-space-x-7"
+            className="flex justify-center items-center min-h-[96px] sm:min-h-[116px] short:min-h-[56px] min-w-[170px] -space-x-6 sm:-space-x-7"
           >
             {topOpponent.hand.map((card, idx) => {
               const tilt = (idx - (topOpponent.hand.length - 1) / 2) * 5;
@@ -705,7 +640,7 @@ export const TableSurface: React.FC<TableSurfaceProps> = React.memo(({
 
         {/* CENTER TABLE: Deck + Pot (counting overlay handled by CardCountingOverlay in App.tsx) */}
         {(
-          <div className="relative w-full flex flex-col items-center justify-center min-h-[170px] sm:min-h-[200px]">
+          <div className="relative w-full flex flex-col items-center justify-center min-h-[170px] sm:min-h-[200px] short:min-h-[96px]">
             {/* IN-TABLE PHYSICAL DECK CUT VIEW (MASADA YAYILAN FİZİKİ DESTE KESME, 2'YE AYRILMA, VALE ŞOVU & BİRLEŞME) */}
             {deckCutState?.isActive && (
               <div className="absolute inset-0 flex flex-col items-center justify-center select-none z-30 pointer-events-none">
@@ -713,24 +648,24 @@ export const TableSurface: React.FC<TableSurfaceProps> = React.memo(({
                 <div
                   className={`absolute -top-8 sm:-top-10 px-4 py-1.5 rounded-full font-cyber text-xs font-black tracking-wide flex items-center gap-2 z-50 transition-all duration-300 pointer-events-auto ${
                     deckCutState.step === 'jack_reveal'
-                      ? 'bg-amber-950/95 border-2 border-yellow-300 text-yellow-200 shadow-[0_0_35px_rgba(250,204,21,0.9)] scale-105 animate-bounce'
+                      ? 'bg-amber-950/95 border-2 border-yellow-300 text-yellow-200 shadow-[0_0_35px_rgba(250,204,21,0.9)] '
                       : deckCutState.revealedTopCard
                       ? 'bg-emerald-950/95 border-2 border-emerald-400 text-emerald-200 shadow-[0_0_30px_rgba(16,185,129,0.75)]'
-                      : 'bg-slate-950/95 border-2 border-amber-400 text-amber-300 shadow-[0_0_25px_rgba(245,158,11,0.6)] animate-pulse'
+                      : 'bg-slate-950/95 border-2 border-amber-400 text-amber-300 shadow-[0_0_25px_rgba(245,158,11,0.6)] '
                   }`}
                 >
-                  <Scissors className="w-4 h-4 text-amber-400 animate-spin" style={{ animationDuration: '3s' }} />
+                  <Scissors className="w-4 h-4 text-amber-400" />
                   <span>
                     {deckCutState.step === 'waiting_cut'
                       ? deckCutState.isHumanCutter
                         ? t.cutDeckPrompt
-                        : `✂️ ${deckCutState.cutterName} ${t.cuttingDeck}`
+                        : `${deckCutState.cutterName} ${t.cuttingDeck}`
                       : deckCutState.step === 'splitting'
                       ? `${t.splittingDeck} ${deckCutState.pileACount} & ${deckCutState.pileBCount} ${t.cardsUnit}`
                       : deckCutState.step === 'jack_reveal' && deckCutState.activeJackCard
-                      ? `👑 VALE ÇIKTI (${deckCutState.activeJackCard.symbol})! ${deckCutState.cutterName} ALIYOR & YENİ KART AÇILIYOR!`
+                      ? `VALE ÇIKTI (${deckCutState.activeJackCard.symbol})! ${deckCutState.cutterName} ALIYOR & YENİ KART AÇILIYOR!`
                       : deckCutState.revealedTopCard
-                      ? `✨ ORTAYA AÇILAN KART: ${deckCutState.revealedTopCard.symbol} • DESTELER BİRLEŞİYOR`
+                      ? `ORTAYA AÇILAN KART: ${deckCutState.revealedTopCard.symbol} • DESTELER BİRLEŞİYOR`
                       : deckCutState.step === 'dealing_pot'
                       ? t.dealingPot
                       : deckCutState.step === 'merging'
@@ -739,240 +674,7 @@ export const TableSurface: React.FC<TableSurfaceProps> = React.memo(({
                   </span>
                 </div>
 
-                {/* Ambient Glowing Felt Pads under Left Pile, Center Stage & Right Pile during Split/Deal */}
-                {(deckCutState.step === 'splitting' ||
-                  deckCutState.step === 'dealing_pot' ||
-                  deckCutState.step === 'jack_reveal') && (
-                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                    {/* Left Pile A Halo */}
-                    <div
-                      style={{
-                        transform: `translateX(-${typeof window !== 'undefined' && window.innerWidth >= 640 ? 165 : 115}px)`
-                      }}
-                      className="absolute w-24 h-32 sm:w-28 sm:h-40 rounded-2xl border-2 border-amber-400/40 bg-amber-500/10 shadow-[0_0_30px_rgba(245,158,11,0.25)] transition-all duration-500"
-                    />
-                    {/* Center Reveal Stage Halo */}
-                    <div
-                      className={`absolute w-24 h-32 sm:w-28 sm:h-40 rounded-2xl border-2 transition-all duration-300 ${
-                        deckCutState.step === 'jack_reveal'
-                          ? 'border-yellow-300 bg-amber-400/25 ring-4 ring-yellow-300/50 shadow-[0_0_55px_rgba(250,204,21,0.85)] scale-110'
-                          : deckCutState.revealedTopCard
-                          ? 'border-emerald-400 bg-emerald-500/20 ring-4 ring-emerald-400/40 shadow-[0_0_45px_rgba(16,185,129,0.65)] scale-105'
-                          : 'border-white/25 bg-white/5 shadow-[inset_0_0_20px_rgba(255,255,255,0.1)]'
-                      }`}
-                    />
-                    {/* Right Pile B Halo */}
-                    <div
-                      style={{
-                        transform: `translateX(${typeof window !== 'undefined' && window.innerWidth >= 640 ? 165 : 115}px)`
-                      }}
-                      className="absolute w-24 h-32 sm:w-28 sm:h-40 rounded-2xl border-2 border-cyan-400/40 bg-cyan-500/10 shadow-[0_0_30px_rgba(6,182,212,0.25)] transition-all duration-500"
-                    />
-                  </div>
-                )}
-
-                {/* FANNED / SPLIT / MERGING 52 PHYSICAL CARDS SPREAD ACROSS TABLE FELT */}
-                <div
-                  ref={spreadContainerRef}
-                  role={deckCutState.step === 'waiting_cut' && deckCutState.isHumanCutter ? 'button' : undefined}
-                  tabIndex={deckCutState.step === 'waiting_cut' && deckCutState.isHumanCutter ? 0 : undefined}
-                  aria-label="Desteyi ortadan kes"
-                  onKeyDown={e => {
-                    // Keyboard players cannot point at a card, so Enter/Space cuts the middle.
-                    if (
-                      (e.key === 'Enter' || e.key === ' ') &&
-                      deckCutState.step === 'waiting_cut' &&
-                      deckCutState.isHumanCutter
-                    ) {
-                      e.preventDefault();
-                      onCutDeck?.(26);
-                    }
-                  }}
-                  onMouseMove={handleCutMouseMove}
-                  onTouchMove={handleCutTouchMove}
-                  onMouseLeave={() => deckCutState.isHumanCutter && setHoveredCutIndex(null)}
-                  className="relative w-full h-36 sm:h-44 flex items-center justify-center pointer-events-auto"
-                >
-                  {/* Floating Laser Cut Seam Indicator when hovering over the 52-card ribbon */}
-                  {deckCutState.step === 'waiting_cut' && hoveredCutIndex !== null && isSpread && (
-                    <div
-                      style={{
-                        left: `calc(50% + ${
-                          ((hoveredCutIndex - 25.5) / 26) *
-                          (typeof window !== 'undefined' && window.innerWidth >= 640 ? 44 : 38)
-                        }%)`
-                      }}
-                      className="absolute top-0 bottom-0 -translate-x-1/2 z-[95] flex flex-col items-center justify-between pointer-events-none transition-all duration-75"
-                    >
-                      <div className="-mt-4 px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 font-cyber font-black text-[10px] shadow-[0_0_20px_rgba(251,191,36,0.95)] whitespace-nowrap flex items-center gap-1">
-                        <span>✂️ {hoveredCutIndex}</span>
-                        <span className="opacity-60">|</span>
-                        <span>{52 - hoveredCutIndex}</span>
-                      </div>
-                      <div className="w-0.5 flex-1 bg-gradient-to-b from-amber-300 via-yellow-200 to-amber-400 shadow-[0_0_14px_rgba(251,191,36,1)] animate-pulse" />
-                    </div>
-                  )}
-
-                  {Array.from({ length: 52 }).map((_, idx) => {
-                    const isSm = typeof window !== 'undefined' && window.innerWidth >= 640;
-                    const pileOffset = isSm ? 165 : 115;
-                    const ribbonHalfSpanPx = isSm ? 250 : 132;
-                    const cutIdx = deckCutState.cutIndex ?? 26;
-                    const isLeftPile = idx < cutIdx;
-
-                    let cardTransform = 'translate3d(-50%, 0, 0) rotate(0deg)';
-                    let cardZIndex = idx + 1;
-                    let cardOpacity = 1;
-                    let cardTransition =
-                      'transform 0.56s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease';
-
-                    if (deckCutState.step === 'waiting_cut') {
-                      const normPos = (idx - 25.5) / 26;
-                      const spreadX = isSpread ? normPos * ribbonHalfSpanPx : 0;
-                      const rotDeg = isSpread ? normPos * 14 : 0;
-                      const archY = isSpread ? normPos * normPos * 12 : -(idx * 0.4);
-
-                      let tactileLiftY = 0;
-                      let tactileShiftX = 0;
-                      let tactileScale = 1;
-                      let tactileRotDelta = 0;
-                      let tactileZ = idx + 1;
-
-                      if (hoveredCutIndex !== null && isSpread) {
-                        const dist = Math.abs(idx - hoveredCutIndex);
-                        tactileShiftX = idx < hoveredCutIndex ? -8 : 8;
-                        if (dist <= 6) {
-                          const factor = 1 - dist / 7;
-                          tactileLiftY = -26 * factor;
-                          tactileScale = 1 + 0.13 * factor;
-                          tactileRotDelta = (idx < hoveredCutIndex ? -6 : 6) * factor;
-                          tactileZ = 60 + (7 - dist);
-                        }
-                      }
-
-                      cardTransform = `translate3d(calc(-50% + ${(spreadX + tactileShiftX).toFixed(1)}px), ${(archY + tactileLiftY).toFixed(1)}px, 0) rotate(${(rotDeg + tactileRotDelta).toFixed(1)}deg) scale(${tactileScale.toFixed(3)})`;
-                      cardZIndex = tactileZ;
-                      cardTransition = isSpread
-                        ? 'transform 0.16s cubic-bezier(0.2, 0.9, 0.3, 1)'
-                        : 'none';
-                    } else if (
-                      deckCutState.step === 'splitting' ||
-                      deckCutState.step === 'dealing_pot' ||
-                      deckCutState.step === 'jack_reveal'
-                    ) {
-                      if (isLeftPile) {
-                        const layer = idx;
-                        const isAlreadyDealt = idx >= deckCutState.pileACount;
-                        cardTransform = `perspective(900px) translate3d(calc(-50% - ${pileOffset}px), ${
-                          ((layer - cutIdx / 2) * -0.75).toFixed(1)
-                        }px, 0) rotateX(6deg) rotateZ(${((layer - cutIdx / 2) * 0.25).toFixed(1)}deg) scale(${isAlreadyDealt ? 0.85 : 1})`;
-                        cardZIndex = layer + 1;
-                        cardOpacity = isAlreadyDealt ? 0 : 1;
-                      } else {
-                        const layer = idx - cutIdx;
-                        cardTransform = `perspective(900px) translate3d(calc(-50% + ${pileOffset}px), ${
-                          ((layer - (52 - cutIdx) / 2) * -0.75).toFixed(1)
-                        }px, 0) rotateX(6deg) rotateZ(${((layer - (52 - cutIdx) / 2) * 0.25).toFixed(1)}deg)`;
-                        cardZIndex = layer + 1;
-                      }
-                      cardTransition =
-                        'transform 0.56s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease';
-                    } else if (deckCutState.step === 'merging') {
-                      if (isLeftPile) {
-                        const isAlreadyDealt = idx >= deckCutState.pileACount;
-                        const layer = idx;
-                        cardTransform = `perspective(900px) translate3d(calc(-50% - ${pileOffset}px), ${
-                          ((layer - deckCutState.pileACount / 2) * -0.65).toFixed(1)
-                        }px, 0) rotate(0deg) scale(1.03)`;
-                        cardZIndex = layer + 1;
-                        cardOpacity = isAlreadyDealt ? 0 : 1;
-                      } else {
-                        const layerOnTop = deckCutState.pileACount + (idx - cutIdx);
-                        cardTransform = `perspective(900px) translate3d(calc(-50% - ${pileOffset}px), ${
-                          ((layerOnTop - 24) * -0.65).toFixed(1)
-                        }px, 0) rotate(0deg) scale(1.03)`;
-                        cardZIndex = 70 + idx;
-                      }
-                      cardTransition = 'transform 0.62s cubic-bezier(0.22, 1.08, 0.36, 1)';
-                    } else if (deckCutState.step === 'stowing') {
-                      const isAlreadyDealt = isLeftPile && idx >= deckCutState.pileACount;
-                      const deckSlotOffset = isSm ? 72 : 52;
-                      cardTransform = `translate3d(calc(-50% - ${deckSlotOffset}px), ${((idx - 24) * -0.55).toFixed(1)}px, 0) scale(1)`;
-                      cardZIndex = idx + 1;
-                      cardOpacity = isAlreadyDealt ? 0 : 1;
-                      cardTransition = 'transform 0.46s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease';
-                    }
-
-                    const isDetailedCard =
-                      deckCutState.step === 'waiting_cut' ||
-                      idx === Math.max(0, deckCutState.pileACount - 1) ||
-                      idx === 51 ||
-                      idx % 6 === 0;
-
-                    return (
-                      <div
-                        key={idx}
-                        onClick={() => {
-                          if (
-                            deckCutState.step === 'waiting_cut' &&
-                            deckCutState.isHumanCutter &&
-                            onCutDeck
-                          ) {
-                            onCutDeck(idx);
-                          }
-                        }}
-                        onMouseEnter={() =>
-                          deckCutState.step === 'waiting_cut' &&
-                          deckCutState.isHumanCutter &&
-                          setHoveredCutIndex(idx)
-                        }
-                        style={{
-                          position: 'absolute',
-                          left: '50%',
-                          transform: cardTransform,
-                          zIndex: cardZIndex,
-                          opacity: cardOpacity,
-                          transition: cardTransition,
-                          willChange: 'transform'
-                        }}
-                        className={`${CARD_DIMENSIONS.md.classes} ${
-                          isDetailedCard ? '' : 'bg-slate-800 border border-white/25 shadow-sm'
-                        } ${
-                          deckCutState.step === 'waiting_cut' && deckCutState.isHumanCutter
-                            ? 'cursor-pointer hover:shadow-[0_0_24px_rgba(245,158,11,0.95)] ring-1 hover:ring-2 ring-amber-400/80 pointer-events-auto'
-                            : 'pointer-events-none'
-                        }`}
-                      >
-                        {isDetailedCard && <CardBackSurface cardBack={cardBack} />}
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {/* Pile Badges under the piles during splitting & dealing */}
-                {(deckCutState.step === 'splitting' ||
-                  deckCutState.step === 'dealing_pot' ||
-                  deckCutState.step === 'jack_reveal') && (
-                  <div className="absolute -bottom-8 sm:-bottom-9 flex items-center justify-between w-full max-w-md px-4 animate-in fade-in duration-300">
-                    <span className="text-[10px] font-cyber text-amber-300 font-bold bg-slate-950/95 px-3 py-0.5 rounded-full border border-amber-400/50 shadow-[0_0_15px_rgba(245,158,11,0.3)]">
-                      ✂️ {t.cutterPile} {deckCutState.pileACount}
-                    </span>
-                    <span className="text-[10px] font-cyber text-emerald-300 font-bold bg-slate-950/95 px-2.5 py-0.5 rounded-full border border-emerald-400/40 shadow-md">
-                      {t.onFloor} {visibleTableCards.length}
-                    </span>
-                    <span className="text-[10px] font-cyber text-cyan-300 font-bold bg-slate-950/95 px-3 py-0.5 rounded-full border border-cyan-400/50 shadow-[0_0_15px_rgba(6,182,212,0.3)]">
-                      🂠 {t.remainingPile} {deckCutState.pileBCount}
-                    </span>
-                  </div>
-                )}
-
-                {deckCutState.step === 'merging' && (
-                  <div className="absolute -bottom-8 sm:-bottom-9 flex items-center justify-center animate-in fade-in duration-200">
-                    <span className="text-[10px] font-cyber text-emerald-300 font-bold bg-slate-950/95 px-3.5 py-1 rounded-full border border-emerald-400/60 shadow-[0_0_20px_rgba(16,185,129,0.45)]">
-                      ✨ {t.deckMerged}
-                    </span>
-                  </div>
-                )}
+                <DeckCutStage state={deckCutState} cardBack={cardBack} onCut={onCutDeck} />
               </div>
             )}
 
@@ -1107,7 +809,6 @@ export const TableSurface: React.FC<TableSurfaceProps> = React.memo(({
               {isGameOver && !isCountingActive && (
                 <div className="absolute inset-0 -inset-x-8 z-30 flex flex-col items-center justify-center bg-black/80 backdrop-blur-md rounded-2xl p-4 shadow-2xl animate-in fade-in duration-300">
                   <div className="px-4 py-2 rounded-2xl bg-gradient-to-r from-amber-500/30 via-yellow-500/20 to-amber-500/30 border-2 border-amber-400 text-amber-200 font-black text-sm shadow-[0_0_25px_rgba(245,158,11,0.4)] flex items-center gap-2 mb-3 animate-pulse">
-                    <span>🏆</span>
                     <span>
                       {gameOverWinner ? `${gameOverWinner.name.toUpperCase()} ${t.wonMatch}` : t.matchCompleted}
                     </span>
@@ -1274,7 +975,7 @@ export const TableSurface: React.FC<TableSurfaceProps> = React.memo(({
               </>
             ) : (
               /* Singleplayer: Clean Relaxing Indicator (NO Timer, NO Countdown!) */
-              <div className="flex items-center justify-center w-full py-0.5">
+              <div className={`flex items-center justify-center w-full py-0.5 ${isCountingActive ? 'invisible' : ''}`}>
                 {isPlayerTurn ? (
                   <span className="text-xs font-bold text-emerald-300 flex items-center gap-1.5 px-3.5 py-0.5 rounded-full bg-emerald-950/80 border border-emerald-400/50 shadow-md">
                     <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
@@ -1294,7 +995,7 @@ export const TableSurface: React.FC<TableSurfaceProps> = React.memo(({
             ref={el => {
               tableRefs.current.handEls[0] = el;
             }}
-            className="flex justify-center items-center min-h-[140px] sm:min-h-[156px] min-w-[240px] -space-x-2.5 sm:-space-x-3.5 pt-4 pb-1"
+            className="flex justify-center items-center min-h-[140px] sm:min-h-[156px] short:min-h-[88px] min-w-[240px] -space-x-2.5 sm:-space-x-3.5 pt-4 short:pt-0 pb-1"
           >
             {user.hand.map((card, idx) => {
               const baseTilt = (idx - (user.hand.length - 1) / 2) * 5;
@@ -1355,11 +1056,50 @@ export const TableSurface: React.FC<TableSurfaceProps> = React.memo(({
                     }
                   }}
                   onMouseLeave={() => setHoveredHandCardId(null)}
-                  style={{
-                    transform: `translate3d(${displaceX}px, ${liftY}px, 0)`,
-                    zIndex: isHovered ? 40 : isPistiMatch || isCaptureMatch ? 20 + idx : idx + 1
+                  onPointerDown={e => {
+                    if (!isPlayerTurn || isHidden || (e.pointerType === 'mouse' && e.button !== 0)) return;
+                    dragStartRef.current = { id: card.id, x: e.clientX, y: e.clientY, moved: false };
                   }}
-                  className="relative transition-all duration-200 ease-out"
+                  onPointerMove={e => {
+                    const st = dragStartRef.current;
+                    if (!st || st.id !== card.id) return;
+                    const dx = e.clientX - st.x;
+                    const dy = e.clientY - st.y;
+                    if (!st.moved && Math.hypot(dx, dy) < 8) return;
+                    if (!st.moved) {
+                      // Capture only once it is a real drag, so a plain tap still reaches the card's click.
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                      st.moved = true;
+                    }
+                    setDragCard({ id: card.id, dx, dy });
+                  }}
+                  onPointerUp={e => {
+                    const st = dragStartRef.current;
+                    dragStartRef.current = null;
+                    if (!st || st.id !== card.id || !st.moved) return;
+                    suppressClickRef.current = true;
+                    window.setTimeout(() => {
+                      suppressClickRef.current = false;
+                    }, 0);
+                    const dy = e.clientY - st.y;
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    setDragCard(null);
+                    if (dy < -70 && isPlayerTurn) onPlayCard(card, rect, 0);
+                  }}
+                  onPointerCancel={() => {
+                    dragStartRef.current = null;
+                    setDragCard(null);
+                  }}
+                  style={{
+                    transform:
+                      dragCard?.id === card.id
+                        ? `translate3d(${dragCard.dx}px, ${dragCard.dy}px, 0) scale(1.06)`
+                        : `translate3d(${displaceX}px, ${liftY}px, 0)`,
+                    zIndex: dragCard?.id === card.id ? 70 : isHovered ? 40 : isPistiMatch || isCaptureMatch ? 20 + idx : idx + 1,
+                    touchAction: isPlayerTurn ? 'none' : undefined,
+                    cursor: dragCard?.id === card.id ? 'grabbing' : undefined
+                  }}
+                  className={`relative ease-out ${dragCard?.id === card.id ? '' : 'transition-all duration-200'}`}
                 >
                   <CardView
                     card={card}
@@ -1372,11 +1112,11 @@ export const TableSurface: React.FC<TableSurfaceProps> = React.memo(({
                     size="md"
                     className={
                       isPistiMatch
-                        ? 'ring-2 ring-amber-400 shadow-[0_0_24px_rgba(245,158,11,0.75)]'
+                        ? 'ring-2 ring-amber-300/90'
                         : isCaptureMatch
-                        ? 'ring-2 ring-emerald-400 shadow-[0_0_20px_rgba(16,185,129,0.65)]'
+                        ? 'ring-2 ring-emerald-300/80'
                         : isJackSweep
-                        ? 'ring-2 ring-indigo-400 shadow-[0_0_18px_rgba(99,102,241,0.6)]'
+                        ? 'ring-2 ring-sky-300/70'
                         : ''
                     }
                   />
@@ -1398,7 +1138,7 @@ export const TableSurface: React.FC<TableSurfaceProps> = React.memo(({
               title={t.sendReaction}
               className="p-2.5 rounded-2xl bg-slate-950/85 hover:bg-slate-900 border border-white/20 hover:border-amber-400/60 text-amber-300 shadow-xl transition-all active:scale-95 cursor-pointer flex items-center justify-center"
             >
-              <span className="text-lg">💬</span>
+              <MessageCircle className="w-5 h-5" aria-hidden="true" />
             </button>
 
             {showEmotePicker && (

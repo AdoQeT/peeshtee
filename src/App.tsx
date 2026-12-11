@@ -23,16 +23,36 @@ const TableSurface = lazy(() =>
 import { ScoreBoard } from './components/ScoreBoard';
 import { PistiOverlay } from './components/PistiOverlay';
 import { AchievementToast } from './components/AchievementToast';
-import { RulesModal } from './components/RulesModal';
-import { SettingsModal } from './components/SettingsModal';
-import { MultiplayerModal } from './components/MultiplayerModal';
-import { GameSetupModal } from './components/GameSetupModal';
-import { ProfileModal } from './components/ProfileModal';
-import { FriendsModal } from './components/FriendsModal';
-import { WelcomeModal } from './components/WelcomeModal';
 import { InGameChat } from './components/InGameChat';
 import { VoiceChatBar } from './components/VoiceChatBar';
-import { GuildModal } from './components/GuildModal';
+const RulesModal = lazy(() =>
+  import('./components/RulesModal').then(m => ({ default: m.RulesModal }))
+);
+const SettingsModal = lazy(() =>
+  import('./components/SettingsModal').then(m => ({ default: m.SettingsModal }))
+);
+const MultiplayerModal = lazy(() =>
+  import('./components/MultiplayerModal').then(m => ({ default: m.MultiplayerModal }))
+);
+const GameSetupModal = lazy(() =>
+  import('./components/GameSetupModal').then(m => ({ default: m.GameSetupModal }))
+);
+const ProfileModal = lazy(() =>
+  import('./components/ProfileModal').then(m => ({ default: m.ProfileModal }))
+);
+const FriendsModal = lazy(() =>
+  import('./components/FriendsModal').then(m => ({ default: m.FriendsModal }))
+);
+const WelcomeModal = lazy(() =>
+  import('./components/WelcomeModal').then(m => ({ default: m.WelcomeModal }))
+);
+const GuildModal = lazy(() =>
+  import('./components/GuildModal').then(m => ({ default: m.GuildModal }))
+);
+const TableAtelierModal = lazy(() =>
+  import('./components/menu/TableAtelierModal').then(m => ({ default: m.TableAtelierModal }))
+);
+import { getLanguage } from './utils/i18n';
 const UnoGameView = lazy(() =>
   import('./components/UnoGameView').then(m => ({ default: m.UnoGameView }))
 );
@@ -51,7 +71,9 @@ import {
   claimUniqueFriendCode
 } from './features/profile/profileManager';
 import { MatchIntroOverlay, MatchIntroPlayer } from './components/MatchIntroOverlay';
-import { CardCountingOverlay } from './components/CardCountingOverlay';
+const CardCountingOverlay = lazy(() =>
+  import('./components/CardCountingOverlay').then(m => ({ default: m.CardCountingOverlay }))
+);
 import {
   createUnoDeck,
   shuffleUnoDeck,
@@ -140,6 +162,7 @@ export default function App() {
   const [inspectedProfile, setInspectedProfile] = useState<UserProfile | null>(null);
   const [isFriendsOpen, setIsFriendsOpen] = useState(false);
   const [isGuildOpen, setIsGuildOpen] = useState(false);
+  const [isAtelierOpen, setIsAtelierOpen] = useState(false);
   const [isWelcomeOpen, setIsWelcomeOpen] = useState(false);
   const [activeMatchRecovery, setActiveMatchRecovery] = useState<string | null>(null);
   const [pendingFriendInvite, setPendingFriendInvite] = useState<{
@@ -721,6 +744,7 @@ export default function App() {
           onOpenSettings={() => setIsSettingsOpen(true)}
           onOpenProfile={() => { setUserProfile(getUserProfile()); setIsProfileOpen(true); }}
           onOpenGuild={() => setIsGuildOpen(true)}
+          onOpenAtelier={() => setIsAtelierOpen(true)}
           onOpenFriends={() => setIsFriendsOpen(prev => !prev)}
           isFriendsOpen={isFriendsOpen}
           onStartUnoGame={() => setScreen('uno')}
@@ -851,12 +875,16 @@ export default function App() {
       )}
 
       {/* Game Setup / Match Config Modal */}
-      <GameSetupModal
-        isOpen={isSetupOpen}
-        initialSettings={settings}
-        onStartGame={handleStartGame}
-        onClose={() => setIsSetupOpen(false)}
-      />
+      {isSetupOpen && (
+        <Suspense fallback={null}>
+          <GameSetupModal
+            isOpen={isSetupOpen}
+            initialSettings={settings}
+            onStartGame={handleStartGame}
+            onClose={() => setIsSetupOpen(false)}
+          />
+        </Suspense>
+      )}
 
       {/* Spectator Mode Floating Banner */}
       {screen !== 'menu' && isMultiplayerGame && isSpectator && (
@@ -885,48 +913,61 @@ export default function App() {
       {/* Global Achievement Unlock Toast */}
       <AchievementToast />
 
-      {/* Card Counting Overlay (el sonu kart sayma animasyonu) */}
-      <CardCountingOverlay
-        isActive={onTableCount.isActive || onTableCount.isDone}
-        countState={onTableCount}
-        userCards={countingUserCards}
-        oppCards={countingOppCards}
-        roundScores={roundScores}
-        players={players}
-        tableRefs={tableRefs}
-        theme={settings.theme}
-        cardBack={settings.cardBack}
-        dealSpeed={settings.dealSpeed}
-        targetScore={settings.targetScore}
-        isMultiplayer={isMultiplayerGame}
-        isReadyForNextRound={isReadyForNextRound}
-        readySeatsCount={readySeatsCount}
-        totalHumanPlayersCount={totalHumanPlayersCount}
-        slotsReadiness={slotsReadiness}
-        onNextRound={handleNextRound}
-        onRestartGame={handleRestartGame}
-        onToggleReady={handleToggleReady}
-        onSkipCounting={handleSkipCounting}
-        onCountProgress={handleUpdateCountingProgress}
-        onCountingDone={handleFinishCounting}
-      />
+      {/* Card Counting Overlay (el sonu kart sayma animasyonu — preloaded when game screen mounts) */}
+      {(screen === 'game' || onTableCount.isActive || onTableCount.isDone) && (
+        <Suspense fallback={null}>
+          <CardCountingOverlay
+            isActive={onTableCount.isActive || onTableCount.isDone}
+            countState={onTableCount}
+            userCards={countingUserCards}
+            oppCards={countingOppCards}
+            roundScores={roundScores}
+            players={players}
+            tableRefs={tableRefs}
+            theme={settings.theme}
+            cardBack={settings.cardBack}
+            dealSpeed={settings.dealSpeed}
+            targetScore={settings.targetScore}
+            isMultiplayer={isMultiplayerGame}
+            isReadyForNextRound={isReadyForNextRound}
+            readySeatsCount={readySeatsCount}
+            totalHumanPlayersCount={totalHumanPlayersCount}
+            slotsReadiness={slotsReadiness}
+            onNextRound={handleNextRound}
+            onRestartGame={handleRestartGame}
+            onToggleReady={handleToggleReady}
+            onSkipCounting={handleSkipCounting}
+            onCountProgress={handleUpdateCountingProgress}
+            onCountingDone={handleFinishCounting}
+          />
+        </Suspense>
+      )}
 
       {/* Rules Modal */}
-      <RulesModal
-        isOpen={isRulesOpen}
-        onClose={() => setIsRulesOpen(false)}
-      />
+      {isRulesOpen && (
+        <Suspense fallback={null}>
+          <RulesModal
+            isOpen={isRulesOpen}
+            onClose={() => setIsRulesOpen(false)}
+          />
+        </Suspense>
+      )}
 
       {/* Settings Modal */}
-      <SettingsModal
-        isOpen={isSettingsOpen}
-        settings={settings}
-        onUpdateSettings={newS => setSettings(prev => ({ ...prev, ...newS }))}
-        onProfileReset={fresh => setUserProfile(fresh)}
-        onClose={() => setIsSettingsOpen(false)}
-      />
+      {isSettingsOpen && (
+        <Suspense fallback={null}>
+          <SettingsModal
+            isOpen={isSettingsOpen}
+            settings={settings}
+            onUpdateSettings={newS => setSettings(prev => ({ ...prev, ...newS }))}
+            onProfileReset={fresh => setUserProfile(fresh)}
+            onClose={() => setIsSettingsOpen(false)}
+          />
+        </Suspense>
+      )}
 
-      {/* Multiplayer Lobby Modal (Supports both Same-PC Multi-Tab & Global Cross-Network WebRTC) */}
+      {/* Multiplayer Lobby Modal */}
+      <Suspense fallback={null}>
       <MultiplayerModal
         isOpen={isMultiplayerOpen}
         userName={players[0].name}
@@ -1044,78 +1085,114 @@ export default function App() {
           );
         }}
       />
-
-
+      </Suspense>
 
       {/* Standalone Friends & Global Player Network Modal */}
-      <FriendsModal
-        isOpen={isFriendsOpen}
-        hideBackdrop={false}
-        userProfile={userProfile}
-        onUpdateProfile={updated => setUserProfile(updated)}
-        onJoinFriendRoom={(code: string, spectate?: boolean) => {
-          const trimmed = code.trim().toUpperCase();
-          const clean = trimmed.replace(/[^A-Z0-9]/g, '');
-          let formatted: string;
-          if (clean.startsWith('UNO')) {
-            formatted = `UNO-${clean.slice(3)}`;
-          } else if (clean.startsWith('PST')) {
-            formatted = `PST-${clean.slice(3)}`;
-          } else {
-            formatted = `PST-${clean}`;
-          }
-          setInitialJoinCode(formatted);
-          setInitialSpectateMode(Boolean(spectate));
-          setIsFriendsOpen(false);
-          setIsMultiplayerOpen(true);
-        }}
-        onInviteFriendToMatch={friend => {
-          setPendingFriendInvite({
-            friendCode: friend.friendCode,
-            name: friend.name,
-            gameType: screen === 'uno' ? 'uno' : 'pisti'
-          });
-          setIsFriendsOpen(false);
-          setIsMultiplayerOpen(true);
-        }}
-        onInspectProfile={inspected => {
-          setInspectedProfile(inspected);
-          setIsProfileOpen(true);
-        }}
-        onClose={() => {
-          setUserProfile(getUserProfile());
-          setIsFriendsOpen(false);
-        }}
-      />
+      {isFriendsOpen && (
+        <Suspense fallback={null}>
+          <FriendsModal
+            isOpen={isFriendsOpen}
+            hideBackdrop={false}
+            userProfile={userProfile}
+            onUpdateProfile={updated => setUserProfile(updated)}
+            onJoinFriendRoom={(code: string, spectate?: boolean) => {
+              const trimmed = code.trim().toUpperCase();
+              const clean = trimmed.replace(/[^A-Z0-9]/g, '');
+              let formatted: string;
+              if (clean.startsWith('UNO')) {
+                formatted = `UNO-${clean.slice(3)}`;
+              } else if (clean.startsWith('PST')) {
+                formatted = `PST-${clean.slice(3)}`;
+              } else {
+                formatted = `PST-${clean}`;
+              }
+              setInitialJoinCode(formatted);
+              setInitialSpectateMode(Boolean(spectate));
+              setIsFriendsOpen(false);
+              setIsMultiplayerOpen(true);
+            }}
+            onInviteFriendToMatch={friend => {
+              setPendingFriendInvite({
+                friendCode: friend.friendCode,
+                name: friend.name,
+                gameType: screen === 'uno' ? 'uno' : 'pisti'
+              });
+              setIsFriendsOpen(false);
+              setIsMultiplayerOpen(true);
+            }}
+            onInspectProfile={inspected => {
+              setInspectedProfile(inspected);
+              setIsProfileOpen(true);
+            }}
+            onClose={() => {
+              setUserProfile(getUserProfile());
+              setIsFriendsOpen(false);
+            }}
+          />
+        </Suspense>
+      )}
 
       {/* Player Profile & Preset PP Selector Modal */}
-      <ProfileModal
-        isOpen={isProfileOpen}
-        profile={userProfile}
-        inspectedProfile={inspectedProfile}
-        onUpdateProfile={handleUpdateProfile}
-        onClose={() => {
-          setIsProfileOpen(false);
-          setInspectedProfile(null);
-        }}
-      />
+      {isProfileOpen && (
+        <Suspense fallback={null}>
+          <ProfileModal
+            isOpen={isProfileOpen}
+            profile={userProfile}
+            inspectedProfile={inspectedProfile}
+            onUpdateProfile={handleUpdateProfile}
+            onClose={() => {
+              setIsProfileOpen(false);
+              setInspectedProfile(null);
+            }}
+          />
+        </Suspense>
+      )}
 
       {/* Guild / Lonca Modal */}
-      <GuildModal
-        isOpen={isGuildOpen}
-        userProfile={userProfile}
-        onClose={() => setIsGuildOpen(false)}
-      />
+      {isGuildOpen && (
+        <Suspense fallback={null}>
+          <GuildModal
+            isOpen={isGuildOpen}
+            userProfile={userProfile}
+            onClose={() => setIsGuildOpen(false)}
+          />
+        </Suspense>
+      )}
+
+      {/* Live Table & Deck Atelier Modal */}
+      {isAtelierOpen && (
+        <Suspense fallback={null}>
+          <TableAtelierModal
+            isOpen={isAtelierOpen}
+            theme={settings.theme}
+            cardBack={settings.cardBack}
+            userProfile={userProfile}
+            lang={getLanguage()}
+            onSelectTheme={(newTheme, matchingBack) => {
+              setSettings(prev => ({
+                ...prev,
+                theme: newTheme,
+                cardBack: matchingBack || prev.cardBack
+              }));
+            }}
+            onClose={() => setIsAtelierOpen(false)}
+          />
+        </Suspense>
+      )}
 
       {/* First-time Visitor Onboarding Welcome Modal */}
-      <WelcomeModal
-        isOpen={isWelcomeOpen}
-        profile={userProfile}
-        onComplete={updated => {
-          setUserProfile(updated);
-          setIsWelcomeOpen(false);
-        }}
-      />
+      {isWelcomeOpen && (
+        <Suspense fallback={null}>
+          <WelcomeModal
+            isOpen={isWelcomeOpen}
+            profile={userProfile}
+            onComplete={updated => {
+              setUserProfile(updated);
+              setIsWelcomeOpen(false);
+            }}
+          />
+        </Suspense>
+      )}
 
       <GlobalNotificationsLayer
         incomingInvite={incomingInvite}

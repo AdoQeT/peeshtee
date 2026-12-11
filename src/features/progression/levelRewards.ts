@@ -86,7 +86,7 @@ export const LEVEL_REWARDS: LevelReward[] = [
     type: 'theme',
     rewardId: 'ottoman_palace',
     name: 'Saray İhtişamı Masa',
-    description: 'Kاشi çini ve altın varaklı Osmanlı saray divanı masası',
+    description: 'Kaşi çini ve altın varaklı Osmanlı saray divanı masası',
     icon: '🏛️',
     title: 'Saray Masa Teması'
   },

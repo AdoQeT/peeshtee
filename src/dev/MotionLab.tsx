@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlyingCard3D } from '../components/animation/FlyingCard3D';
 import { motion, MOTION_TYPES, type LabOverrides, type MotionType } from '../motion/config';
+import { logger } from '../utils/logger';
 
 /**
  * Dev-only Motion Lab (`?motionlab=1`).
@@ -60,8 +61,7 @@ export function MotionLab() {
   const exportJson = useCallback(() => {
     const payload = JSON.stringify(overrides, null, 2);
     void navigator.clipboard?.writeText(payload);
-    // eslint-disable-next-line no-console
-    console.log('[MotionLab] overrides', payload);
+    logger.info('[MotionLab] overrides', payload);
   }, [overrides]);
 
   const reset = useCallback(() => {

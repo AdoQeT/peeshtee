@@ -183,11 +183,23 @@ export const DeckCutStage: React.FC<DeckCutStageProps> = ({ state, cardBack, onC
       {step === 'waiting_cut' && (
         <div
           ref={ribbonRef}
-          role={isHumanCutter ? 'button' : undefined}
+          role={isHumanCutter ? 'slider' : undefined}
           tabIndex={isHumanCutter ? 0 : undefined}
-          aria-label="Desteyi kes"
+          aria-label="Cut the deck"
+          aria-valuemin={1}
+          aria-valuemax={51}
+          aria-valuenow={hover ?? 26}
           onKeyDown={e => {
-            if ((e.key === 'Enter' || e.key === ' ') && isHumanCutter) {
+            if (!isHumanCutter) return;
+            if (e.key === 'ArrowLeft') {
+              e.preventDefault();
+              sound.playCardHover();
+              setHover(prev => clamp((prev ?? 26) - 1, 1, 51));
+            } else if (e.key === 'ArrowRight') {
+              e.preventDefault();
+              sound.playCardHover();
+              setHover(prev => clamp((prev ?? 26) + 1, 1, 51));
+            } else if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault();
               onCut?.(hover ?? 26);
             }

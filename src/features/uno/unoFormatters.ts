@@ -111,11 +111,11 @@ export function formatCardName(card: UnoCard, currentLang: Language = getLanguag
   const t = translations[currentLang] || translations.tr;
   const colorName = getColorName(card.color, currentLang);
   const valMap: Record<string, string> = {
-    skip: `🚫 ${t.renqPassBtn}`,
-    reverse: `⇄ ${t.renqDirectionCounter}`,
+    skip: t.renqPassBtn,
+    reverse: t.renqDirectionCounter,
     draw2: '+2',
-    wild: `🌈 ${t.renqColorWild}`,
-    wild_draw4: `🌈 +4 ${t.renqColorWild}`
+    wild: t.renqColorWild,
+    wild_draw4: `+4 ${t.renqColorWild}`
   };
   const v = valMap[card.value] || card.value;
   if (card.color === 'wild') return v;

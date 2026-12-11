@@ -15,6 +15,7 @@ export default defineConfig({
         manualChunks: {
           'vendor-react': ['react', 'react-dom'],
           'vendor-firebase': ['firebase/app', 'firebase/auth', 'firebase/database'],
+          'vendor-gsap': ['gsap', '@gsap/react'],
           'vendor-icons': ['lucide-react'],
           'vendor-confetti': ['canvas-confetti']
         }

@@ -1512,6 +1512,38 @@ export const UnoGameView: React.FC<UnoGameViewProps> = ({
     confetti({ particleCount: 75, spread: 70, origin: { y: 0.8 } });
   };
 
+  // Desktop Keyboard Ergonomics: 1..9 plays sorted hand card, D draws, U calls RENQ
+  useEffect(() => {
+    if (isSpectator || gameState.currentTurn !== 0 || gameState.isRoundOver || isAnimatingAction || wildPickerCard) {
+      return;
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const activeTag = document.activeElement?.tagName;
+      if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') return;
+
+      if (e.key >= '1' && e.key <= '9') {
+        const idx = Number(e.key) - 1;
+        const sorted = sortUnoCardsByColor(playersSyncRef.current[0]?.hand || []);
+        const card = sorted[idx];
+        if (card) {
+          e.preventDefault();
+          handleHumanCardClick(card);
+        }
+      } else if (e.key === 'd' || e.key === 'D') {
+        if (!hasDrawnPlayableThisTurn) {
+          e.preventDefault();
+          handleHumanDraw();
+        }
+      } else if ((e.key === 'u' || e.key === 'U') && (playersSyncRef.current[0]?.hand.length || 0) === 2) {
+        e.preventDefault();
+        handleCallUno();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
+
   // Bot Turn Automation (AI plays with clear pacing, speech bubbles & flying cards)
   useEffect(() => {
     if (gameState.isRoundOver || isAnimatingAction) return;
@@ -2041,86 +2073,6 @@ export const UnoGameView: React.FC<UnoGameViewProps> = ({
           4-SIDED CIRCULAR STADIUM ARENA (Top, Left, Center, Right, Bottom)
          ========================================================= */}
       <div className="relative z-10 flex-1 w-full max-w-6xl mx-auto flex flex-col justify-between items-center py-1">
-        {/* =========================================================
-            0. EXTERNAL PERIMETER PLAYER PROFILE BANNERS (Outside Table Edge)
-           ========================================================= */}
-        {/* Top Opponent External Horizontal Banner */}
-        {(() => {
-          const topOpp = players.length === 2 ? players[1] : players[2];
-          if (!topOpp) return null;
-          const isTopTurn = gameState.currentTurn === (players.length === 2 ? 1 : 2);
-          return (
-            <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 z-30 pointer-events-none">
-              <span
-                className={`text-xs font-bold px-3 py-1 rounded-full border-2 transition-colors flex items-center gap-1.5 shadow-xl whitespace-nowrap ${
-                  isTopTurn
-                    ? 'border-amber-400 bg-slate-900 text-amber-300 ring-2 ring-amber-400/50'
-                    : 'border-white/10 bg-slate-950/90 text-slate-300'
-                }`}
-              >
-                <AvatarBadge avatarId={topOpp.avatarId} customAvatarUrl={topOpp.customAvatarUrl} size="xs" />
-                <span>{topOpp.name}</span>
-                <span className="font-mono text-[10px] text-amber-400">({topOpp.score}{t.renqPointSuffix})</span>
-                <span className="text-[10px] text-cyan-300">• {topOpp.hand.length} {t.renqCardCountSuffix}</span>
-              </span>
-            </div>
-          );
-        })()}
-
-        {/* Bottom User External Horizontal Banner */}
-        {user && (
-          <div className="absolute -bottom-3.5 left-1/2 -translate-x-1/2 z-30 pointer-events-none">
-            <span
-              className={`text-xs font-bold px-3 py-1 rounded-full border-2 transition-colors flex items-center gap-1.5 shadow-xl whitespace-nowrap ${
-                isUserTurn
-                  ? 'border-emerald-400 bg-slate-900 text-emerald-300 ring-2 ring-emerald-400/50'
-                  : 'border-white/10 bg-slate-950/90 text-slate-300'
-              }`}
-            >
-              <AvatarBadge avatarId={user.avatarId} customAvatarUrl={user.customAvatarUrl} size="xs" isOwner={userProfile.isOwner} />
-              <span>{user.name} ({t.youLabel})</span>
-              <span className="font-mono text-[10px] text-amber-400">({user.score}{t.renqPointSuffix})</span>
-              <span className="text-[10px] text-cyan-300">• {user.hand.length} {t.renqCardCountSuffix}</span>
-            </span>
-          </div>
-        )}
-
-        {/* Left Player External Horizontal Banner (4-Player Seat 1) */}
-        {players.length >= 4 && players[1] && (
-          <div className="absolute left-2 sm:-left-3 top-1/2 -translate-y-[170px] sm:-translate-y-[190px] z-30 pointer-events-none">
-            <span
-              className={`text-xs font-bold px-3 py-1 rounded-full border-2 transition-colors flex items-center gap-1.5 shadow-xl whitespace-nowrap ${
-                gameState.currentTurn === 1
-                  ? 'border-amber-400 bg-slate-900 text-amber-300 ring-2 ring-amber-400/50'
-                  : 'border-white/10 bg-slate-950/90 text-slate-300'
-              }`}
-            >
-              <AvatarBadge avatarId={players[1].avatarId} customAvatarUrl={players[1].customAvatarUrl} size="xs" />
-              <span>{players[1].name}</span>
-              <span className="font-mono text-[10px] text-amber-400">({players[1].score}{t.renqPointSuffix})</span>
-              <span className="text-[10px] text-cyan-300">• {players[1].hand.length} {t.renqCardCountSuffix}</span>
-            </span>
-          </div>
-        )}
-
-        {/* Right Player External Horizontal Banner (4-Player Seat 3) */}
-        {players.length >= 4 && players[3] && (
-          <div className="absolute right-2 sm:-right-3 top-1/2 -translate-y-[170px] sm:-translate-y-[190px] z-30 pointer-events-none">
-            <span
-              className={`text-xs font-bold px-3 py-1 rounded-full border-2 transition-colors flex items-center gap-1.5 shadow-xl whitespace-nowrap ${
-                gameState.currentTurn === 3
-                  ? 'border-amber-400 bg-slate-900 text-amber-300 ring-2 ring-amber-400/50'
-                  : 'border-white/10 bg-slate-950/90 text-slate-300'
-              }`}
-            >
-              <AvatarBadge avatarId={players[3].avatarId} customAvatarUrl={players[3].customAvatarUrl} size="xs" />
-              <span>{players[3].name}</span>
-              <span className="font-mono text-[10px] text-amber-400">({players[3].score}{t.renqPointSuffix})</span>
-              <span className="text-[10px] text-cyan-300">• {players[3].hand.length} {t.renqCardCountSuffix}</span>
-            </span>
-          </div>
-        )}
-
         {/* 1. TOP SEAT (Seat 2 in 4P mode, or Seat 1 in 2P mode) */}
         <div className="w-full flex items-center justify-center pt-1">
           {players.length === 2 ? renderOpponentSeat(1, 'top') : renderOpponentSeat(2, 'top')}
@@ -2231,7 +2183,7 @@ export const UnoGameView: React.FC<UnoGameViewProps> = ({
                 {/* DRAW PILE (DESTE) */}
                 <div className="relative flex flex-col items-center">
                   {/* Bouncing Callout when User has NO Playable Cards or Pending Penalty! */}
-                  {isUserTurn && (!hasAnyPlayableCard || (gameState.pendingDrawPenalty && gameState.pendingDrawPenalty > 0)) && !hasDrawnPlayableThisTurn && (
+                  {isUserTurn && (!hasAnyPlayableCard || (gameState.pendingDrawPenalty ?? 0) > 0) && !hasDrawnPlayableThisTurn && (
                     <div className="absolute -top-11 left-1/2 -translate-x-1/2 z-30 px-3.5 py-1 rounded-full bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-[11px] whitespace-nowrap shadow-[0_0_25px_rgba(245,158,11,0.9)] animate-bounce flex items-center gap-1">
                       <Hand className="w-3.5 h-3.5" />
                       <span>{gameState.pendingDrawPenalty && gameState.pendingDrawPenalty > 0 ? `${t.renqDrawPenaltyAction.replace('{count}', String(gameState.pendingDrawPenalty))}` : t.renqDrawCardAction}</span>
@@ -2444,9 +2396,15 @@ export const UnoGameView: React.FC<UnoGameViewProps> = ({
                     </span>
                   )}
                   {isUserTurn && (
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-500 text-slate-950 text-[10px] font-black animate-pulse flex items-center gap-1">
-                      <span className="w-1.5 h-1.5 rounded-full bg-slate-950 animate-ping" />
-                      {t.renqYourTurnTitle ? t.renqYourTurnTitle.slice(0, 7).toUpperCase() : 'SIRANDA'}
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-500 text-slate-950 text-[10px] font-black flex items-center gap-1 whitespace-nowrap">
+                      <span className="w-1.5 h-1.5 rounded-full bg-slate-950" />
+                      {lang === 'en'
+                        ? 'YOUR TURN'
+                        : lang === 'de'
+                        ? 'DEIN ZUG'
+                        : lang === 'es'
+                        ? 'TU TURNO'
+                        : 'SENİN SIRAN'}
                     </span>
                   )}
                 </div>
@@ -2596,10 +2554,10 @@ export const UnoGameView: React.FC<UnoGameViewProps> = ({
                 const baseOffsetNorm = N > 1 ? normalizedDist / ((N - 1) / 2) : 0;
                 const arcDropY = Math.abs(baseOffsetNorm) * 12;
 
-                // Dynamic spreading when neighbor is hovered
+                // Dynamic spreading when neighbor is hovered (index must match sortedHand order!)
                 let hoverDisplaceX = 0;
                 if (hoveredCardId && !isHovered) {
-                  const hoveredIdx = user.hand.findIndex(c => c.id === hoveredCardId);
+                  const hoveredIdx = sortedHand.findIndex(c => c.id === hoveredCardId);
                   if (hoveredIdx !== -1) {
                     if (idx < hoveredIdx) hoverDisplaceX = -18;
                     else if (idx > hoveredIdx) hoverDisplaceX = 18;
@@ -2663,7 +2621,29 @@ export const UnoGameView: React.FC<UnoGameViewProps> = ({
                             : 'bg-emerald-950/90 text-emerald-300 border border-emerald-400/60'
                         }`}
                       >
-                        {isHovered ? 'OYNA' : isNewlyDrawn ? 'YENİ' : 'UYGUN'}
+                        {isHovered
+                          ? lang === 'en'
+                            ? 'PLAY'
+                            : lang === 'de'
+                            ? 'SPIELEN'
+                            : lang === 'es'
+                            ? 'JUGAR'
+                            : 'OYNA'
+                          : isNewlyDrawn
+                          ? lang === 'en'
+                            ? 'NEW'
+                            : lang === 'de'
+                            ? 'NEU'
+                            : lang === 'es'
+                            ? 'NUEVA'
+                            : 'YENİ'
+                          : lang === 'en'
+                          ? 'VALID'
+                          : lang === 'de'
+                          ? 'PASSEND'
+                          : lang === 'es'
+                          ? 'VÁLIDA'
+                          : 'UYGUN'}
                       </div>
                     )}
 
@@ -2671,6 +2651,7 @@ export const UnoGameView: React.FC<UnoGameViewProps> = ({
                       card={card}
                       isPlayable={isPlayable && !isHidden}
                       size="md"
+                      shortcutKey={idx < 9 ? String(idx + 1) : undefined}
                       onClick={e => handleHumanCardClick(card, e)}
                     />
                   </div>

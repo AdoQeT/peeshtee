@@ -2034,7 +2034,11 @@ export function usePistiGame({
         tableCards,
         seenCards,
         settings.aiDifficulty,
-        currentBot.personality || 'balanced'
+        currentBot.personality || 'balanced',
+        {
+          remainingDeckCount: deck.length,
+          fiveRuleEnabled: settings.fiveRuleEnabled
+        }
       );
       handlePlayCardWithAnimation(currentTurn, chosenCard);
     }, delay);

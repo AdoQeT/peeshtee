@@ -33,14 +33,14 @@ if (!WEBHOOK_URL) {
 }
 
 const defaultBullets = [
-  '-new cinematic GSAP motion engine for deals, plays, sweeps and slams',
-  '-deeper card arcs, mid-air flips and wobble-free landings',
-  '-shuffle, counting, RENQ and menu transitions share one tempo',
-  '-added Reduce Motion setting',
-  '-added dev-only Motion Lab at ?motionlab=1'
+  '-authentic casino pip layouts, double-headed vector court cards and heraldic card backs',
+  '-live Table & Deck Atelier in main menu plus bot mastery and 5-rule match controls',
+  '-5 compositor deck shuffle styles, magnetic drag-throw aiming and keyboard shortcuts',
+  '-grandmaster bot endgame Jack conservation, 5-rule defense and 4-language banter',
+  '-modularized table architecture and code-split modals cutting initial bundle by >45%'
 ].join('\n');
 
-const versionTitle = process.argv[2] || 'v1.39.0';
+const versionTitle = process.argv[2] || 'v1.40.0';
 const rawDescription = process.argv[3] || defaultBullets;
 
 const changelogDescription = rawDescription

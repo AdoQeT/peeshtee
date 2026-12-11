@@ -15,6 +15,8 @@ class SoundEngine {
   private ambienceMasterGain: GainNode | null = null;
   private ambienceActiveNodes: AudioNode[] = [];
   private ambienceTimers: number[] = [];
+  private lastHoverAt: number = 0;
+  private hoverBrushBuffer: AudioBuffer | null = null;
 
   constructor() {}
 
@@ -63,10 +65,14 @@ class SoundEngine {
   }
 
   /**
-   * Subtle paper friction tick when skimming/hovering over fanned cards
+   * Subtle linen-cardstock paper friction tick when skimming/hovering over fanned cards
    */
   public playCardHover() {
     if (!this.enabled || this.volume <= 0.001) return;
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (nowMs - this.lastHoverAt < 20) return;
+    this.lastHoverAt = nowMs;
+
     this.initCtx();
     if (!this.ctx) return;
 
@@ -75,16 +81,42 @@ class SoundEngine {
     const gain = this.ctx.createGain();
 
     osc.type = 'triangle';
-    osc.frequency.setValueAtTime(420 + Math.random() * 80, t);
-    osc.frequency.exponentialRampToValueAtTime(160, t + 0.022);
+    osc.frequency.setValueAtTime(380 + Math.random() * 75, t);
+    osc.frequency.exponentialRampToValueAtTime(145, t + 0.02);
 
-    gain.gain.setValueAtTime(0.045 * this.volume, t);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.022);
+    gain.gain.setValueAtTime(this.safeGain(0.042), t);
+    gain.gain.exponentialRampToValueAtTime(0.0008, t + 0.02);
 
     osc.connect(gain);
     gain.connect(this.ctx.destination);
     osc.start(t);
-    osc.stop(t + 0.025);
+    osc.stop(t + 0.024);
+
+    // Subtle linen paper brush transient (cached buffer — zero per-hover allocation)
+    try {
+      if (!this.hoverBrushBuffer || this.hoverBrushBuffer.sampleRate !== this.ctx.sampleRate) {
+        const len = Math.max(64, Math.floor(this.ctx.sampleRate * 0.016));
+        const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.28));
+        }
+        this.hoverBrushBuffer = buf;
+      }
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = this.hoverBrushBuffer;
+      const hp = this.ctx.createBiquadFilter();
+      hp.type = 'bandpass';
+      hp.frequency.setValueAtTime(2600 + Math.random() * 400, t);
+      hp.Q.setValueAtTime(1.8, t);
+      const nGain = this.ctx.createGain();
+      nGain.gain.setValueAtTime(this.safeGain(0.036), t);
+      nGain.gain.exponentialRampToValueAtTime(0.0008, t + 0.016);
+      noise.connect(hp);
+      hp.connect(nGain);
+      nGain.connect(this.ctx.destination);
+      noise.start(t);
+    } catch {}
   }
 
   public getVolume(): number {

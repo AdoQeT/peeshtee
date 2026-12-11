@@ -67,8 +67,14 @@ export const UnoOpponentSeat: React.FC<UnoOpponentSeatProps> = React.memo(({
 
       {/* Active Turn Glowing Beacon */}
       {isTurn && (
-        <div className="absolute -top-7 left-1/2 -translate-x-1/2 z-40 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 text-slate-950 font-black text-[9px] uppercase tracking-wider shadow-[0_0_20px_rgba(245,158,11,0.95)] animate-bounce flex items-center gap-1 whitespace-nowrap">
-          {t.renqYourTurnTitle ? t.renqYourTurnTitle.slice(0, 10).toUpperCase() : 'SIRADA'}
+        <div className="absolute -top-6 left-1/2 -translate-x-1/2 z-40 px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 font-black text-[9px] uppercase tracking-wider shadow-[0_0_16px_rgba(245,158,11,0.85)] flex items-center gap-1 whitespace-nowrap">
+          {lang === 'en'
+            ? 'PLAYING'
+            : lang === 'de'
+            ? 'AM ZUG'
+            : lang === 'es'
+            ? 'SU TURNO'
+            : 'SIRADA'}
         </div>
       )}
 

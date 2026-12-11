@@ -45,12 +45,40 @@ const faceStyle = (rotateY: number): React.CSSProperties => ({
   transform: `rotateY(${rotateY}deg)`
 });
 
-/** Table feedback when a card touches down: ring size, strength, timing and haptic pulse. */
+/** Table feedback when a card touches down: ring size, strength, color, timing and haptic pulse. */
 const IMPACT: Partial<
-  Record<NonNullable<FlightSpec['motionType']>, { scale: number; opacity: number; ms: number; at: number; haptic?: number }>
+  Record<
+    NonNullable<FlightSpec['motionType']>,
+    { scale: number; opacity: number; ms: number; at: number; border: string; glow: string; haptic?: number }
+  >
 > = {
-  play: { scale: 1.9, opacity: 0.22, ms: 380, at: 0.78, haptic: 8 },
-  pisti_slam: { scale: 3.4, opacity: 0.4, ms: 560, at: 0.58, haptic: 28 }
+  play: {
+    scale: 1.85,
+    opacity: 0.24,
+    ms: 360,
+    at: 0.78,
+    border: '1.5px solid rgba(255,255,255,0.5)',
+    glow: '0 0 18px rgba(255,255,255,0.16)',
+    haptic: 8
+  },
+  jack: {
+    scale: 2.35,
+    opacity: 0.34,
+    ms: 460,
+    at: 0.48,
+    border: '2px solid rgba(125,211,252,0.7)',
+    glow: '0 0 28px rgba(56,189,248,0.28)',
+    haptic: 14
+  },
+  pisti_slam: {
+    scale: 3.3,
+    opacity: 0.48,
+    ms: 560,
+    at: 0.58,
+    border: '2px solid rgba(251,191,36,0.85)',
+    glow: '0 0 34px rgba(245,158,11,0.4)',
+    haptic: 28
+  }
 };
 
 /**
@@ -210,8 +238,8 @@ export function FlyingCard3D({
           pointerEvents: 'none',
           opacity: 0,
           transform: `translate3d(${flight.targetX}px, ${flight.targetY}px, 0) translate(-50%, -50%) scale(0.55)`,
-          border: '2px solid rgba(255,255,255,0.55)',
-          boxShadow: '0 0 24px rgba(255,255,255,0.18)',
+          border: IMPACT[flight.motionType ?? 'deal']?.border ?? '1.5px solid rgba(255,255,255,0.5)',
+          boxShadow: IMPACT[flight.motionType ?? 'deal']?.glow ?? '0 0 20px rgba(255,255,255,0.16)',
           willChange: 'transform, opacity'
         }}
       />
@@ -226,8 +254,7 @@ export function FlyingCard3D({
           perspective: '1200px',
           transformStyle: 'preserve-3d',
           transform: startTransform,
-          willChange: 'transform',
-          filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.45))'
+          willChange: 'transform'
         }}
         className={sizeClass}
       >

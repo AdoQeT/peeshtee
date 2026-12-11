@@ -197,7 +197,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
     <div
       role="dialog"
       aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="relative w-full max-w-xl max-h-[92vh] flex flex-col rounded-3xl bg-slate-900 border border-slate-700/80 shadow-[0_0_50px_rgba(0,0,0,0.8)] overflow-hidden">
+      <div className="relative w-full max-w-xl max-h-[92vh] flex flex-col rounded-3xl bg-[#0c0f14] border border-white/10 shadow-2xl overflow-hidden">
         {/* Header */}
         <div className="relative px-6 py-4 border-b border-slate-800 bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">

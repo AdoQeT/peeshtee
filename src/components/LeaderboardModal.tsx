@@ -6,6 +6,12 @@ import { AvatarBadge } from './AvatarBadge';
 import { LeaderboardEntry, fetchLeaderboard } from '../features/progression/leaderboardService';
 import { UserProfile, getRankTierInfo } from '../features/profile/profileManager';
 import { getLanguage, translations, Language } from '../utils/i18n';
+import { getCurrentSeasonId } from '../features/progression/seasonManager';
+
+function getDaysLeftInSeason(now: Date = new Date()): number {
+  const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+  return Math.max(1, Math.ceil((endOfMonth.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)));
+}
 
 interface LeaderboardModalProps {
   isOpen: boolean;
@@ -50,19 +56,21 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
       aria-modal="true"
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200"
     >
-      <div className="relative w-full max-w-xl max-h-[90vh] flex flex-col rounded-3xl bg-slate-900 border border-amber-400/30 shadow-[0_0_50px_rgba(0,0,0,0.85)] overflow-hidden">
+      <div className="relative w-full max-w-xl max-h-[90vh] flex flex-col rounded-3xl bg-[#0c0f14] border border-white/10 shadow-2xl overflow-hidden">
         {/* Header */}
-        <div className="relative px-5 py-4 border-b border-white/10 bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 flex items-center justify-between shrink-0">
+        <div className="relative px-5 py-4 border-b border-white/10 bg-white/[0.02] flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-yellow-600 flex items-center justify-center text-slate-950 shadow-md">
+            <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center text-emerald-300">
               <Trophy className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base sm:text-lg font-black text-white font-cyber tracking-wide uppercase">
-                {lang === 'en' ? 'LEADERBOARD' : lang === 'de' ? 'BESTENLISTE' : lang === 'es' ? 'CLASIFICACIÓN' : 'LİDERLİK TABLOSU'}
+              <h2 className="text-base sm:text-lg font-bold text-white tracking-tight">
+                {lang === 'en' ? 'Leaderboard' : lang === 'de' ? 'Bestenliste' : lang === 'es' ? 'Clasificación' : 'Liderlik Tablosu'}
               </h2>
-              <p className="text-[11px] text-slate-400">
-                {lang === 'en' ? 'Global Hall of Fame & Top Champions' : 'En İyi Oyuncular ve Küresel Sıralama'}
+              <p className="text-[11px] text-white/50">
+                {lang === 'en'
+                  ? `Season ${getCurrentSeasonId()} · ${getDaysLeftInSeason()}d left`
+                  : `Sezon ${getCurrentSeasonId()} · ${getDaysLeftInSeason()} gün kaldı`}
               </p>
             </div>
           </div>

@@ -8,7 +8,7 @@ import { sortUnoCardsByColor, formatCardName } from '../uno/unoFormatters';
 import { UnoCardView, UnoCardBack } from '../../components/UnoCardView';
 import { AvatarBadge } from '../../components/AvatarBadge';
 import { AmbientParticles } from '../../components/AmbientParticles';
-import { getUserProfile, recordMatchStats } from '../profile/profileManager';
+import { getUserProfile, recordMatchStats, getRankTierInfo } from '../profile/profileManager';
 import { checkAndUnlockAchievements } from '../progression/achievements';
 import { getLanguage, onLanguageChange, Language, getRandomBotNames } from '../../utils/i18n';
 import { sound } from '../../core/audio/soundEngine';
@@ -143,6 +143,10 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
   const [inFlightIds, setInFlightIds] = useState<Set<string>>(new Set());
   const [callout, setCallout] = useState<{ text: string; colorHex: string; key: number } | null>(null);
   const [bubbles, setBubbles] = useState<Record<number, string>>({});
+  const [turnSecondsLeft, setTurnSecondsLeft] = useState<number>(15);
+  const [kromaCalled, setKromaCalled] = useState<boolean>(false);
+  const kromaCalledRef = useRef(kromaCalled);
+  kromaCalledRef.current = kromaCalled;
 
   // Live refs for async callbacks & multiplayer
   const playersRef = useRef(players);
@@ -504,8 +508,20 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
             }
 
             if (remainingCount === 1) {
-              sound.playUnoShout();
-              showCallout('KROMA!', '#fbbf24');
+              if (seatIdx === 0 && !kromaCalledRef.current) {
+                showCallout(lang === 'tr' ? 'KROMA DEMEYİ UNUTTUN! (+2)' : 'FORGOT KROMA! (+2)', '#f43f5e');
+                schedule(() => {
+                  if (!isRoundOverRef.current) {
+                    executeDraw(0, 2, false, isMultiplayer);
+                  }
+                }, 450);
+              } else {
+                sound.playUnoShout();
+                showCallout('KROMA!', '#fbbf24');
+              }
+            }
+            if (seatIdx === 0 && remainingCount !== 1) {
+              setKromaCalled(false);
             }
 
             // Apply action card effects
@@ -594,6 +610,25 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
     return () => window.clearTimeout(tid);
   }, [currentTurn, discardStack, executeDraw, executePlay, isHost, isLocked, isMultiplayer, isRoundOver, players, schedule]);
 
+  // Online 15-second turn timer + AFK auto-draw
+  useEffect(() => {
+    if (!isMultiplayer || isRoundOver) return;
+    setTurnSecondsLeft(15);
+    const iv = window.setInterval(() => {
+      setTurnSecondsLeft((prev) => {
+        if (prev <= 1) {
+          if (currentTurnRef.current === 0 && !isLockedRef.current && !isSpectator) {
+            const count = pendingPenaltyRef.current > 0 ? pendingPenaltyRef.current : 1;
+            executeDraw(0, count, true, true);
+          }
+          return 15;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(iv);
+  }, [currentTurn, executeDraw, isMultiplayer, isRoundOver, isSpectator]);
+
   // Multiplayer incoming event sync
   useEffect(() => {
     if (!isMultiplayer) return;
@@ -611,6 +646,10 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
         executeDraw(relSeat, Math.max(1, ev.count || 1), true, false);
       } else if (ev.type === 'MP_UNO_NEXT_ROUND') {
         startNewRound(ev.seedUnoDeck);
+      } else if (ev.type === 'MP_EMOTE') {
+        if (ev.senderPeerId === multiplayerManager.instanceId) return;
+        const relSeat = (ev.seatIndex - mySeatIndex + 4) % 4;
+        showBubble(relSeat, ev.emoji);
       } else if (ev.type === 'MP_BOT_TAKEOVER') {
         const relSeat = (ev.seatIndex - mySeatIndex + 4) % 4;
         setPlayers((prev) =>
@@ -618,14 +657,22 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
         );
       }
     });
-  }, [executeDraw, executePlay, isMultiplayer, mySeatIndex, startNewRound]);
+  }, [executeDraw, executePlay, isMultiplayer, mySeatIndex, showBubble, startNewRound]);
 
-  // Keyboard shortcuts (1-9 play, D draw)
+  // Keyboard shortcuts (1-9 play, D draw, K/U shout KROMA!)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (pendingWildCard || isRoundOver || isLocked || currentTurn !== 0) return;
       if (e.key === 'd' || e.key === 'D') {
         handleUserDrawClick();
+        return;
+      }
+      if (e.key === 'k' || e.key === 'K' || e.key === 'u' || e.key === 'U') {
+        if ((players[0]?.hand.length || 0) <= 2 && !kromaCalledRef.current) {
+          sound.playUnoShout();
+          setKromaCalled(true);
+          showCallout('KROMA!', '#fbbf24');
+        }
         return;
       }
       const num = parseInt(e.key, 10);
@@ -636,7 +683,7 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [currentTurn, handleUserCardClick, handleUserDrawClick, isLocked, isRoundOver, pendingWildCard, players]);
+  }, [currentTurn, handleUserCardClick, handleUserDrawClick, isLocked, isRoundOver, pendingWildCard, players, showCallout]);
 
   const theme = KROMA_THEMES[activeColor];
   const topDiscard = discardStack[0]?.card;
@@ -691,14 +738,27 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
           <span className="hidden sm:inline">{lang === 'en' ? 'Menu' : 'Menü'}</span>
         </button>
 
-        {/* Active Color Pill */}
-        <div
-          className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 backdrop-blur-md text-xs font-bold transition-all duration-500 ${theme.pillClass}`}
-        >
-          <span className={`w-2.5 h-2.5 rounded-full ${theme.dotClass}`} />
-          <span className="tracking-wide uppercase">KROMA</span>
-          <span className="opacity-50">·</span>
-          <span>{getKromaColorLabel(activeColor, lang)}</span>
+        {/* Active Color Pill + Online 15s Timer */}
+        <div className="flex items-center gap-2">
+          <div
+            className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 backdrop-blur-md text-xs font-bold transition-all duration-500 ${theme.pillClass}`}
+          >
+            <span className={`w-2.5 h-2.5 rounded-full ${theme.dotClass}`} />
+            <span className="tracking-wide uppercase">KROMA</span>
+            <span className="opacity-50">·</span>
+            <span>{getKromaColorLabel(activeColor, lang)}</span>
+          </div>
+          {isMultiplayer && !isRoundOver && (
+            <span
+              className={`px-2.5 py-1 rounded-full text-xs font-mono font-bold border backdrop-blur-md ${
+                turnSecondsLeft <= 5
+                  ? 'bg-rose-500/25 text-rose-200 border-rose-400/50 animate-pulse'
+                  : 'bg-black/45 text-white/80 border-white/15'
+              }`}
+            >
+              {turnSecondsLeft}s
+            </span>
+          )}
         </div>
 
         <button
@@ -838,8 +898,8 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
 
       {/* Bottom User Area: Profile Chip + Fanned Tactile Hand */}
       <div className="absolute bottom-0 inset-x-0 z-30 flex flex-col items-center pb-3 sm:pb-4 px-3">
-        {/* User status bar */}
-        <div className="mb-2 flex items-center gap-3">
+        {/* User status bar + KROMA! Call + Quick Emotes */}
+        <div className="mb-2 flex flex-wrap items-center justify-center gap-2">
           <div
             className={`inline-flex items-center gap-2 rounded-2xl px-3 py-1.5 backdrop-blur-md border transition-all ${
               isUserTurn
@@ -858,12 +918,57 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
               size="xs"
             />
             <span className="text-xs font-bold text-white">{players[0]?.name}</span>
+            <span className="text-xs" title="DP Lig">
+              {getRankTierInfo(getUserProfile().elo ?? 0).badge}
+            </span>
             {isUserTurn && (
               <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-300">
                 <Sparkles className="w-3 h-3" />
                 {lang === 'en' ? 'Your turn' : 'Sıra sende'}
               </span>
             )}
+          </div>
+
+          {!isSpectator && userHand.length <= 2 && userHand.length > 0 && !isRoundOver && (
+            <button
+              type="button"
+              onClick={() => {
+                sound.playUnoShout();
+                setKromaCalled(true);
+                showCallout('KROMA!', '#fbbf24');
+              }}
+              className={`px-3.5 py-1.5 rounded-2xl text-xs font-black tracking-wider transition-all cursor-pointer ${
+                kromaCalled
+                  ? 'bg-emerald-500/25 text-emerald-200 border border-emerald-400/50'
+                  : 'bg-amber-400 hover:bg-amber-300 text-neutral-950 shadow-lg animate-pulse'
+              }`}
+            >
+              {kromaCalled ? '✓ KROMA!' : 'KROMA!'}
+            </button>
+          )}
+
+          <div className="hidden sm:flex items-center gap-1 rounded-2xl bg-black/40 border border-white/10 px-1.5 py-1 backdrop-blur-md">
+            {['👏', '🔥', '😂', '😎', '😱'].map((emoji) => (
+              <button
+                key={emoji}
+                type="button"
+                onClick={() => {
+                  sound.playClick();
+                  showBubble(0, emoji);
+                  if (isMultiplayer) {
+                    multiplayerManager.send({
+                      type: 'MP_EMOTE',
+                      seatIndex: mySeatIndex,
+                      emoji,
+                      senderPeerId: multiplayerManager.instanceId
+                    });
+                  }
+                }}
+                className="w-7 h-7 rounded-lg hover:bg-white/15 flex items-center justify-center text-sm transition-transform hover:scale-110 cursor-pointer"
+              >
+                {emoji}
+              </button>
+            ))}
           </div>
         </div>
 

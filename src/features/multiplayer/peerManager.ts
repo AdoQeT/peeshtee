@@ -608,10 +608,6 @@ export class MultiplayerManager {
 
     try {
       await Promise.race([setMetaPromise, timeoutPromise]);
-      const roomRef = ref(rtdb, `rooms/${this.roomCode}`);
-      try {
-        onDisconnect(roomRef).remove();
-      } catch {}
     } catch (caught: unknown) {
       const e = caught as ErrorLike;
       logger.error('Host room registration error:', e);
@@ -732,6 +728,34 @@ export class MultiplayerManager {
         finish(false, 'Oda sahibinden yanıt alınamadı. Oda kapatılmış olabilir.');
       }, 10000);
     });
+  }
+
+  public async reconnectAsHost(code: string): Promise<{ success: boolean }> {
+    this.disconnect();
+    this.isHost = true;
+    this.roomCode = this.normalizeCode(code);
+    this.roomToken = '';
+    this.seq = 0;
+    this.isConnected = false;
+
+    const user = await ensureFirebaseAuth().catch(() => null);
+    try {
+      const snap: DataSnapshot = await get(ref(rtdb, `rooms/${this.roomCode}/meta`));
+      if (!snap.exists()) return { success: false };
+      const meta = snap.val();
+      if (meta?.active === false) return { success: false };
+      if (user?.uid && meta?.hostUid && meta.hostUid !== user.uid) return { success: false };
+      if (meta?.roomToken) this.roomToken = meta.roomToken;
+    } catch {
+      return { success: false };
+    }
+
+    this.setupLocalBuses(this.roomCode);
+    await this.setupFirebaseRoom(this.roomCode);
+    this.isConnected = true;
+    this.isMatchStarted = true;
+    this.startHeartbeat();
+    return { success: true };
   }
 
   public async reconnectToRoom(code: string): Promise<{ success: boolean }> {

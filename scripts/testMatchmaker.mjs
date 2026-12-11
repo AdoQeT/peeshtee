@@ -23,11 +23,11 @@ test('isFresh accepts rooms under 25s and rejects >= 25s', () => {
   assert.equal(isFresh({ lastSeen: now - 60_000 }, now), false);
 });
 
-test('eloWindow widens every 5s and becomes Infinity at 20s', () => {
-  assert.equal(eloWindow(0), 150);
-  assert.equal(eloWindow(4_999), 150);
-  assert.equal(eloWindow(5_000), 250);
-  assert.equal(eloWindow(10_000), 350);
+test('eloWindow widens for 0-based DP every 5s and becomes Infinity at 20s', () => {
+  assert.equal(eloWindow(0), 80);
+  assert.equal(eloWindow(4_999), 80);
+  assert.equal(eloWindow(5_000), 160);
+  assert.equal(eloWindow(10_000), 280);
   assert.equal(eloWindow(15_000), 450);
   assert.equal(eloWindow(19_999), 450);
   assert.equal(eloWindow(20_000), Infinity);
@@ -41,17 +41,17 @@ test('pickRoom filters stale, full, excluded, self, and out-of-window rooms, the
     { code: 'FULL01', hostUid: 'u2', hostName: 'B', size: 2, filled: 2, elo: 1200, createdAt: 110, lastSeen: now - 1_000 },
     { code: 'EXCL01', hostUid: 'u3', hostName: 'C', size: 2, filled: 1, elo: 1200, createdAt: 120, lastSeen: now - 1_000 },
     { code: 'SELF01', hostUid: 'me', hostName: 'Me', size: 2, filled: 1, elo: 1200, createdAt: 130, lastSeen: now - 1_000 },
-    { code: 'FARELO', hostUid: 'u4', hostName: 'D', size: 2, filled: 1, elo: 1500, createdAt: 140, lastSeen: now - 1_000 },
-    { code: 'NEWER1', hostUid: 'u5', hostName: 'E', size: 2, filled: 1, elo: 1250, createdAt: 200, lastSeen: now - 1_000 },
-    { code: 'OLDER1', hostUid: 'u6', hostName: 'F', size: 2, filled: 1, elo: 1280, createdAt: 150, lastSeen: now - 1_000 },
+    { code: 'FARELO', hostUid: 'u4', hostName: 'D', size: 2, filled: 1, elo: 400, createdAt: 140, lastSeen: now - 1_000 },
+    { code: 'NEWER1', hostUid: 'u5', hostName: 'E', size: 2, filled: 1, elo: 120, createdAt: 200, lastSeen: now - 1_000 },
+    { code: 'OLDER1', hostUid: 'u6', hostName: 'F', size: 2, filled: 1, elo: 140, createdAt: 150, lastSeen: now - 1_000 },
   ];
 
   const picked = pickRoom(rooms, {
     now,
     excludeCodes: new Set(['EXCL01']),
     selfUid: 'me',
-    myElo: 1200,
-    elapsedMs: 1_000, // window = 150
+    myElo: 100,
+    elapsedMs: 1_000, // window = 80
   });
   assert.equal(picked?.code, 'OLDER1');
 
@@ -60,7 +60,7 @@ test('pickRoom filters stale, full, excluded, self, and out-of-window rooms, the
     now,
     excludeCodes: new Set(['EXCL01']),
     selfUid: 'me',
-    myElo: 1200,
+    myElo: 100,
     elapsedMs: 25_000,
   });
   assert.equal(pickedWide?.code, 'FARELO');

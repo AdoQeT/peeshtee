@@ -33,13 +33,13 @@ if (!WEBHOOK_URL) {
 }
 
 const defaultBullets = [
-  '-added Main Menu button on end-of-match screen so rematch is optional',
-  '-fixed duplicate win+loss match history bug on post-match opponent exit',
-  '-balanced asymmetric score-margin DP rewards and loss penalties',
-  '-completed 10-second online match auto-reconnect and full table resync'
+  '-added +-40 DP per-write anti-cheat validation in Firebase RTDB rules',
+  '-tuned matchmaking DP windows for the 0-based DP ranking scale',
+  '-added 10-second host reconnect and table state recovery',
+  '-synced RENQ with asymmetric score-margin DP calculation'
 ].join('\n');
 
-const versionTitle = process.argv[2] || 'v1.44.1';
+const versionTitle = process.argv[2] || 'v1.44.2';
 const rawDescription = process.argv[3] || defaultBullets;
 
 const changelogDescription = rawDescription

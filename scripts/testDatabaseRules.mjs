@@ -390,3 +390,52 @@ test('database.rules.json: publicRooms/$bucket/$code allows only room host and v
   });
   assert.equal(evalRule(pr['.validate'], { auth: { uid: 'uid_host' }, newData: badFilled }), false);
 });
+
+test('database.rules.json: profiles/$friendCode enforces +-40 DP delta limit per write', () => {
+  const validate = rulesJson.rules.profiles.$friendCode['.validate'];
+  const root = makeSnapshot({});
+  const existing = makeSnapshot({ ownerUid: 'uid_1', elo: 100 });
+
+  // +35 DP allowed
+  assert.equal(
+    evalRule(validate, {
+      auth: { uid: 'uid_1' },
+      root,
+      data: existing,
+      newData: makeSnapshot({ ownerUid: 'uid_1', elo: 135 })
+    }),
+    true
+  );
+
+  // +500 DP jump rejected (anti-cheat)
+  assert.equal(
+    evalRule(validate, {
+      auth: { uid: 'uid_1' },
+      root,
+      data: existing,
+      newData: makeSnapshot({ ownerUid: 'uid_1', elo: 600 })
+    }),
+    false
+  );
+
+  // New profile starting at 0 DP allowed, starting at 5000 DP rejected
+  const empty = makeSnapshot(null);
+  assert.equal(
+    evalRule(validate, {
+      auth: { uid: 'uid_1' },
+      root,
+      data: empty,
+      newData: makeSnapshot({ ownerUid: 'uid_1', elo: 0 })
+    }),
+    true
+  );
+  assert.equal(
+    evalRule(validate, {
+      auth: { uid: 'uid_1' },
+      root,
+      data: empty,
+      newData: makeSnapshot({ ownerUid: 'uid_1', elo: 5000 })
+    }),
+    false
+  );
+});

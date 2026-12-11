@@ -33,12 +33,12 @@ if (!WEBHOOK_URL) {
 }
 
 const defaultBullets = [
-  '-rebranded RENQ to KROMA across all menus, lobbies, and 4 languages',
-  '-locked KROMA to 4-player tables only in solo and online matchmaking',
-  '-upgraded KROMA to Pisti weighted low-arc WAAPI card physics with power-card slams and zero-teleport handoffs'
+  '-rebuilt KROMA from scratch with a vibrant color-reactive 4P arena and orbital direction ring',
+  '-powered by Pisti FlyingCard3D WAAPI engine with zero-teleport card handoffs and chromatic shockwaves',
+  '-added tactile KromaColorWheel picker, DP victory modal, and 4P KROMA + 2-tab matchmaking smoke tests'
 ].join('\n');
 
-const versionTitle = process.argv[2] || 'v1.45.0';
+const versionTitle = process.argv[2] || 'v1.46.0';
 const rawDescription = process.argv[3] || defaultBullets;
 
 const changelogDescription = rawDescription

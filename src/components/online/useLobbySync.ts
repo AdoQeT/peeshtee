@@ -320,7 +320,7 @@ export function useLobbySync({
         return;
       }
 
-      if (ev.type === 'HOST_LOBBY_SYNC' && lobbyRoleRef.current === 'guest') {
+      if (ev.type === 'HOST_LOBBY_SYNC' && !multiplayerManager.isHost) {
         if (Array.isArray(ev.slots)) {
           setSlots(ev.slots);
         }

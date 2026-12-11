@@ -149,6 +149,7 @@ class MatchmakerService {
         now: Date.now(),
         excludeCodes: this.excludeCodes,
         selfUid,
+        selfInstanceId: multiplayerManager.instanceId,
         myElo: opts.elo,
         elapsedMs: Date.now() - this.startedAt,
       });
@@ -174,6 +175,7 @@ class MatchmakerService {
       return Object.entries(val).map(([code, rec]) => ({
         code,
         hostUid: rec.hostUid,
+        hostInstanceId: rec.hostInstanceId,
         hostName: rec.hostName,
         size: rec.size,
         filled: rec.filled,
@@ -214,15 +216,19 @@ class MatchmakerService {
       game: opts.game,
       size: opts.size,
     });
-    this.emit({
-      phase: 'searching',
-      bucket: this.bucket,
-      elapsed: Math.floor((Date.now() - this.startedAt) / 1000),
-      filled: this.currentFilled,
-      size: opts.size,
-      roomCode: this.roomCode,
-      isHost: false,
-    });
+    if (this.currentFilled >= opts.size) {
+      this.startCountdown();
+    } else {
+      this.emit({
+        phase: 'searching',
+        bucket: this.bucket,
+        elapsed: Math.floor((Date.now() - this.startedAt) / 1000),
+        filled: this.currentFilled,
+        size: opts.size,
+        roomCode: this.roomCode,
+        isHost: false,
+      });
+    }
     return true;
   }
 
@@ -281,6 +287,7 @@ class MatchmakerService {
         nodeRef,
         cleanForRtdb({
           hostUid: selfUid || auth.currentUser?.uid || '',
+          hostInstanceId: multiplayerManager.instanceId,
           hostName: (this.opts.playerName || 'Player').slice(0, 40),
           size: this.opts.size,
           filled: this.currentFilled,
@@ -362,7 +369,9 @@ class MatchmakerService {
       const target = rooms.find(
         (r) =>
           isFresh(r, now) &&
-          r.hostUid !== selfUid &&
+          (r.hostInstanceId
+            ? r.hostInstanceId !== multiplayerManager.instanceId
+            : r.hostUid !== selfUid) &&
           !this.excludeCodes.has(r.code) &&
           shouldMergeInto(mine, r)
       );

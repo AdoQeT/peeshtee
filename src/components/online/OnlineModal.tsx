@@ -267,6 +267,9 @@ export const OnlineModal: React.FC<MultiplayerModalProps> = ({
   const handleFindMatch = () => {
     sound.playClick();
     setErrorMsg(null);
+    if (gameType === 'pisti') {
+      setTargetScore(1);
+    }
     setView('searching');
     matchmaker.start({
       game: gameType,
@@ -287,6 +290,9 @@ export const OnlineModal: React.FC<MultiplayerModalProps> = ({
         friendNetwork.setStatus('lobby', matchedCode, gameType);
       },
       onAutoStart: () => {
+        if (gameTypeRef.current === 'pisti') {
+          lobbySettingsRef.current = { ...lobbySettingsRef.current, targetScore: 1 };
+        }
         handleLaunchMatch();
       },
     });

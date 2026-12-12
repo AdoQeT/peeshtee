@@ -403,14 +403,34 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
                   requestAnimationFrame(() => {
                     setFlights((prev) => prev.filter((f) => f.id !== fid));
                   });
-                  // Sort user's randomly-dealt hand by color smoothly right after deal completes
+                  // Smooth FLIP animation: capture each card's current X before sorting, then glide to sorted slot
                   schedule(() => {
                     sound.playCardHover();
+                    const prevRects = new Map<string, number>();
+                    handCardRefs.current.forEach((el, id) => {
+                      prevRects.set(id, el.getBoundingClientRect().left);
+                    });
                     setPlayers((curr) =>
                       curr.map((p, sIdx) =>
                         sIdx === 0 ? { ...p, hand: sortUnoCardsByColor(p.hand) } : p
                       )
                     );
+                    requestAnimationFrame(() => {
+                      handCardRefs.current.forEach((el, id) => {
+                        const oldLeft = prevRects.get(id);
+                        if (oldLeft === undefined) return;
+                        const dx = oldLeft - el.getBoundingClientRect().left;
+                        if (Math.abs(dx) > 2) {
+                          el.animate(
+                            [
+                              { transform: `translateX(${dx}px)` },
+                              { transform: 'translateX(0px)' }
+                            ],
+                            { duration: 340, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+                          );
+                        }
+                      });
+                    });
                     setIsLocked(false);
                   }, 260);
                 }
@@ -750,6 +770,25 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
     const count = pendingPenalty > 0 ? pendingPenalty : 1;
     executeDraw(0, count, true, isMultiplayer);
   }, [currentTurn, executeDraw, isLocked, isMultiplayer, isRoundOver, isSpectator, pendingPenalty]);
+
+  // Auto-draw +2 / +4 penalty if user has no counter card in hand
+  useEffect(() => {
+    if (isSpectator || isRoundOver || isLocked || currentTurn !== 0) return;
+    if (pendingPenalty <= 0) return;
+    const top = discardStack[0]?.card;
+    if (!top) return;
+    const myHand = players[0]?.hand || [];
+    const canCounter = myHand.some((c) => canPlayUnoCard(c, top, activeColor, pendingPenalty));
+    if (canCounter) return;
+
+    const tid = schedule(() => {
+      if (isRoundOverRef.current || isLockedRef.current || currentTurnRef.current !== 0) return;
+      if (pendingPenaltyRef.current <= 0) return;
+      showBubble(0, `+${pendingPenaltyRef.current}!`);
+      executeDraw(0, pendingPenaltyRef.current, true, isMultiplayer);
+    }, 550);
+    return () => window.clearTimeout(tid);
+  }, [activeColor, currentTurn, discardStack, executeDraw, isLocked, isMultiplayer, isRoundOver, isSpectator, pendingPenalty, players, schedule, showBubble]);
 
   // Bot turn AI loop
   useEffect(() => {
@@ -1147,7 +1186,8 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
                 Boolean(topDiscard && canPlayUnoCard(card, topDiscard, activeColor, pendingPenalty));
               const mid = (userHand.length - 1) / 2;
               const angle = Math.max(-14, Math.min(14, (idx - mid) * 2.4));
-              const liftY = Math.abs(idx - mid) * 2;
+              // Playable cards step 1 notch UP when it's your turn so valid moves stand out immediately
+              const baseY = Math.abs(idx - mid) * 2 - (playable ? 18 : 0);
               return (
                 <button
                   key={card.id}
@@ -1159,12 +1199,12 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
                   disabled={!playable}
                   onClick={() => handleUserCardClick(card)}
                   style={{
-                    transform: `translateY(${liftY}px) rotate(${angle}deg)`,
+                    transform: `translateY(${baseY}px) rotate(${angle}deg)`,
                     zIndex: idx + 1
                   }}
                   className={`relative transition-transform duration-200 focus:outline-none ${
                     playable
-                      ? 'hover:-translate-y-7 hover:scale-105 hover:z-40 cursor-pointer'
+                      ? 'hover:-translate-y-4 hover:scale-105 hover:z-40 cursor-pointer'
                       : 'cursor-default'
                   }`}
                 >

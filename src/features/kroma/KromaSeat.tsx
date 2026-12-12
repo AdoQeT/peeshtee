@@ -109,7 +109,11 @@ export const KromaSeat: React.FC<KromaSeatProps> = ({
                 transform: `translateX(${offset * 18}px) rotate(${offset * 5}deg) scale(0.95)`
               };
           return (
-            <div key={idx} style={style} className="pointer-events-none">
+            <div
+              key={idx}
+              style={style}
+              className="pointer-events-none transition-transform duration-300 ease-out"
+            >
               <UnoCardBack size="sm" />
             </div>
           );

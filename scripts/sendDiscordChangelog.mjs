@@ -33,12 +33,12 @@ if (!WEBHOOK_URL) {
 }
 
 const defaultBullets = [
-  '-kept player hand cards 100% opaque in KROMA and enlarged opponent card stacks',
-  '-drawn cards now fly directly into their exact color-sorted hand slot',
-  '-opening deal arrives randomly then color-sorts after dealing; outer 2D pulsing direction arrows'
+  '-added smooth FLIP glide animation for post-deal color sorting in KROMA',
+  '-lifted playable hand cards 1 step up on your turn for instant readability',
+  '-auto-draws +2/+4 penalties when you have no counter card in hand'
 ].join('\n');
 
-const versionTitle = process.argv[2] || 'v1.49.2';
+const versionTitle = process.argv[2] || 'v1.49.3';
 const rawDescription = process.argv[3] || defaultBullets;
 
 const changelogDescription = rawDescription

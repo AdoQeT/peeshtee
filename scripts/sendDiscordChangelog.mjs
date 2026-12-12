@@ -33,12 +33,12 @@ if (!WEBHOOK_URL) {
 }
 
 const defaultBullets = [
-  '-rebuilt KROMA opening deal so hands start empty and fill card-by-card on landing',
-  '-fixed +2/+4 draw flight anchors and added translucent rotating orbital direction arrows',
-  '-added turn-focus motion: user hand tucks down while waiting, active opponent hand steps forward'
+  '-kept player hand cards 100% opaque in KROMA and enlarged opponent card stacks',
+  '-drawn cards now fly directly into their exact color-sorted hand slot',
+  '-opening deal arrives randomly then color-sorts after dealing; outer 2D pulsing direction arrows'
 ].join('\n');
 
-const versionTitle = process.argv[2] || 'v1.49.1';
+const versionTitle = process.argv[2] || 'v1.49.2';
 const rawDescription = process.argv[3] || defaultBullets;
 
 const changelogDescription = rawDescription

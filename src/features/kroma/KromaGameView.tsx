@@ -108,44 +108,54 @@ function getRectCenter(el: HTMLElement | null, fallbackX: number, fallbackY: num
   return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
 }
 
-/** Translucent twin orbital direction arrows around the center arena */
+/** Flat 2D translucent pulsing orbital direction arrows OUTSIDE the center ring */
 const OrbitalDirectionArrows: React.FC<{ direction: 1 | -1; colorHex: string }> = ({
   direction,
   colorHex
 }) => (
-  <svg
-    viewBox="0 0 400 400"
-    className="absolute inset-0 w-full h-full pointer-events-none opacity-30 transition-transform duration-700"
-    style={{
-      transform: direction === 1 ? 'scaleX(1)' : 'scaleX(-1)',
-      animation: 'spin 22s linear infinite'
-    }}
+  <div
+    className="absolute -inset-9 sm:-inset-11 pointer-events-none opacity-35 animate-pulse"
     aria-hidden="true"
   >
-    <defs>
-      <marker id="kroma-arrow" viewBox="0 0 12 12" refX="6" refY="6" markerWidth="7" markerHeight="7" orient="auto">
-        <path d="M 1 1 L 11 6 L 1 11 z" fill={colorHex} />
-      </marker>
-    </defs>
-    {/* Top-right arc */}
-    <path
-      d="M 85 95 A 155 155 0 0 1 325 110"
-      fill="none"
-      stroke={colorHex}
-      strokeWidth="5"
-      strokeLinecap="round"
-      markerEnd="url(#kroma-arrow)"
-    />
-    {/* Bottom-left arc */}
-    <path
-      d="M 315 305 A 155 155 0 0 1 75 290"
-      fill="none"
-      stroke={colorHex}
-      strokeWidth="5"
-      strokeLinecap="round"
-      markerEnd="url(#kroma-arrow)"
-    />
-  </svg>
+    <svg
+      viewBox="0 0 460 460"
+      className="w-full h-full transition-transform duration-500"
+      style={{
+        transform: direction === 1 ? 'scaleX(1)' : 'scaleX(-1)',
+        animation: 'spin 24s linear infinite'
+      }}
+    >
+      <defs>
+        <marker
+          id="kroma-arrow-2d"
+          viewBox="0 0 12 12"
+          refX="6"
+          refY="6"
+          markerWidth="8"
+          markerHeight="8"
+          orient="auto"
+        >
+          <path d="M 1 1 L 11 6 L 1 11 z" fill={colorHex} />
+        </marker>
+      </defs>
+      <path
+        d="M 85 110 A 198 198 0 0 1 375 110"
+        fill="none"
+        stroke={colorHex}
+        strokeWidth="4.5"
+        strokeLinecap="round"
+        markerEnd="url(#kroma-arrow-2d)"
+      />
+      <path
+        d="M 375 350 A 198 198 0 0 1 85 350"
+        fill="none"
+        stroke={colorHex}
+        strokeWidth="4.5"
+        strokeLinecap="round"
+        markerEnd="url(#kroma-arrow-2d)"
+      />
+    </svg>
+  </div>
 );
 
 export const KromaGameView: React.FC<UnoGameViewProps> = ({
@@ -348,10 +358,10 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
                   setPlayers((curr) =>
                     curr.map((p, sIdx) => {
                       if (sIdx !== item.seatIdx) return p;
-                      const nextHand = [...p.hand, item.card];
+                      // Arrive in random dealt order first; sorted by color right after dealing finishes
                       return {
                         ...p,
-                        hand: sIdx === 0 ? sortUnoCardsByColor(nextHand) : nextHand
+                        hand: [...p.hand, item.card]
                       };
                     })
                   );
@@ -392,8 +402,17 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
                   setDiscardStack([{ card: initialDiscard, rotation: -3, offsetX: 0, offsetY: 0 }]);
                   requestAnimationFrame(() => {
                     setFlights((prev) => prev.filter((f) => f.id !== fid));
-                    setIsLocked(false);
                   });
+                  // Sort user's randomly-dealt hand by color smoothly right after deal completes
+                  schedule(() => {
+                    sound.playCardHover();
+                    setPlayers((curr) =>
+                      curr.map((p, sIdx) =>
+                        sIdx === 0 ? { ...p, hand: sortUnoCardsByColor(p.hand) } : p
+                      )
+                    );
+                    setIsLocked(false);
+                  }, 260);
                 }
               }
             ]);
@@ -454,7 +473,22 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
           const cx = typeof window !== 'undefined' ? window.innerWidth / 2 : 600;
           const cy = typeof window !== 'undefined' ? window.innerHeight / 2 : 400;
           const startPos = getRectCenter(drawElRef.current, cx - 80, cy);
-          const targetPos = getSeatPos(seatIdx);
+          let targetPos = getSeatPos(seatIdx);
+          // For local user (seat 0), aim directly at the card's exact sorted slot X coordinate
+          if (seatIdx === 0 && userHandElRef.current) {
+            const currentHand = playersRef.current[0]?.hand || [];
+            const nextSorted = sortUnoCardsByColor([...currentHand, card]);
+            const targetIdx = Math.max(0, nextSorted.findIndex((c) => c.id === card.id));
+            const total = nextSorted.length;
+            const rect = userHandElRef.current.getBoundingClientRect();
+            const cardStep = typeof window !== 'undefined' && window.innerWidth >= 640 ? 74 : 56;
+            const span = Math.min(rect.width - 80, Math.max(0, (total - 1) * cardStep));
+            const frac = total <= 1 ? 0.5 : targetIdx / (total - 1);
+            targetPos = {
+              x: rect.left + rect.width / 2 - span / 2 + frac * span,
+              y: rect.top + rect.height / 2 + 12
+            };
+          }
           const animId = `draw-${card.id}-${Date.now()}-${i}`;
           const isLast = i === drawn.length - 1;
 
@@ -1097,13 +1131,13 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
           </div>
         </div>
 
-        {/* Fanned Hand: drops down slightly when NOT your turn, lifts up cleanly on your turn */}
+        {/* Fanned Hand: drops down slightly when NOT your turn, stays 100% opaque */}
         <div
           ref={userHandElRef}
-          className={`relative flex items-end justify-center max-w-full overflow-x-auto px-4 pt-6 pb-1 min-h-[148px] transition-all duration-300 ease-out ${
+          className={`relative flex items-end justify-center max-w-full overflow-x-auto px-4 pt-6 pb-1 min-h-[148px] transition-transform duration-300 ease-out ${
             isUserTurn
-              ? 'translate-y-0 opacity-100 scale-100'
-              : 'translate-y-7 sm:translate-y-9 opacity-75 scale-[0.95]'
+              ? 'translate-y-0 scale-100'
+              : 'translate-y-7 sm:translate-y-9 scale-[0.96]'
           }`}
         >
           <div className="flex items-end -space-x-6 sm:-space-x-5">
@@ -1128,10 +1162,10 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
                     transform: `translateY(${liftY}px) rotate(${angle}deg)`,
                     zIndex: idx + 1
                   }}
-                  className={`relative transition-all duration-200 focus:outline-none ${
+                  className={`relative transition-transform duration-200 focus:outline-none ${
                     playable
                       ? 'hover:-translate-y-7 hover:scale-105 hover:z-40 cursor-pointer'
-                      : 'opacity-60 saturate-75 cursor-default'
+                      : 'cursor-default'
                   }`}
                 >
                   <UnoCardView

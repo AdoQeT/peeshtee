@@ -88,11 +88,11 @@ export const KromaSeat: React.FC<KromaSeatProps> = ({
         )}
       </div>
 
-      {/* Fanned card stack — fixed anchor box so +2/+4 and opening deals land dead-center */}
+      {/* Fanned card stack — generously sized & fixed anchor box */}
       <div
         ref={seatRef}
         className={`relative flex items-center justify-center transition-all duration-300 ease-out ${
-          isSide ? 'w-14 h-28 sm:w-16 sm:h-32' : 'w-32 h-16 sm:w-40 sm:h-20'
+          isSide ? 'w-20 h-36 sm:w-24 sm:h-44' : 'w-44 h-24 sm:w-56 sm:h-28'
         } ${handStepClass}`}
       >
         {Array.from({ length: visibleCards }).map((_, idx) => {
@@ -100,13 +100,13 @@ export const KromaSeat: React.FC<KromaSeatProps> = ({
           const style: React.CSSProperties = isSide
             ? {
                 position: 'absolute',
-                transform: `translateY(${offset * 8}px) rotate(${
+                transform: `translateY(${offset * 12}px) rotate(${
                   position === 'left' ? 90 + offset * 4 : -90 + offset * 4
-                }deg) scale(0.64)`
+                }deg) scale(0.95)`
               }
             : {
                 position: 'absolute',
-                transform: `translateX(${offset * 13}px) rotate(${offset * 5}deg) scale(0.64)`
+                transform: `translateX(${offset * 18}px) rotate(${offset * 5}deg) scale(0.95)`
               };
           return (
             <div key={idx} style={style} className="pointer-events-none">

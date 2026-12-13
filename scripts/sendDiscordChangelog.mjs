@@ -33,12 +33,13 @@ if (!WEBHOOK_URL) {
 }
 
 const defaultBullets = [
-  '-added smooth FLIP glide animation for post-deal color sorting in KROMA',
-  '-lifted playable hand cards 1 step up on your turn for instant readability',
-  '-auto-draws +2/+4 penalties when you have no counter card in hand'
+  '-restored Founder admin verification in live Firebase database',
+  '-extended online reconnect grace period to 25s to prevent false 2P/4P disconnects',
+  '-added host-authoritative round score sync to eliminate online Pisti 1-2 pt score drift',
+  '-disabled the singleplayer card counter HUD'
 ].join('\n');
 
-const versionTitle = process.argv[2] || 'v1.49.3';
+const versionTitle = process.argv[2] || 'v1.49.4';
 const rawDescription = process.argv[3] || defaultBullets;
 
 const changelogDescription = rawDescription

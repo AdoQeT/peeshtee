@@ -653,6 +653,19 @@ export function useMultiplayerEvents({
           const guestStartingTurn = (msg.startingTurnSeat - myMultiplayerSeatRef.current + N) % N;
           onStartNextRoundWithDeck(msg.seedDeck, msg.shuffleStyle, guestStartingTurn);
         }
+      } else if (msg.type === 'MP_ROUND_SCORE_SYNC') {
+        if (!multiplayerManager.isHost) {
+          // Host is authoritative on round scores (eliminates 1-2 pt drift from masked pot/hand reveals)
+          const myTeam = myMultiplayerSeatRef.current % 2;
+          const myScore = myTeam === 0 ? msg.team0Score : msg.team1Score;
+          const oppScore = myTeam === 0 ? msg.team1Score : msg.team0Score;
+          const synced = playersRef.current.map((p, idx) => ({
+            ...p,
+            score: idx % 2 === 0 ? myScore : oppScore
+          }));
+          playersRef.current = synced;
+          setPlayers(synced);
+        }
       } else if (msg.type === 'MP_ROUND_READY') {
         setReadySeatsForNextRound(prev => {
           const next = new Set(prev);

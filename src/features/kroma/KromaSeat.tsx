@@ -9,15 +9,17 @@ interface KromaSeatProps {
   isTurn: boolean;
   accentHex: string;
   bubble?: string;
+  lowQuality?: boolean;
   seatRef: (el: HTMLDivElement | null) => void;
 }
 
-export const KromaSeat: React.FC<KromaSeatProps> = ({
+const KromaSeatInner: React.FC<KromaSeatProps> = ({
   player,
   position,
   isTurn,
   accentHex,
   bubble,
+  lowQuality = false,
   seatRef
 }) => {
   const cardCount = player.hand.length;
@@ -45,10 +47,12 @@ export const KromaSeat: React.FC<KromaSeatProps> = ({
     <div className={`absolute z-20 flex gap-3 select-none ${containerPos}`}>
       {/* Player chip */}
       <div
-        className={`relative flex items-center gap-2 rounded-2xl px-2.5 py-1.5 backdrop-blur-md border transition-all duration-300 ${
+        className={`relative flex items-center gap-2 rounded-2xl px-2.5 py-1.5 ${
+          lowQuality ? '' : 'backdrop-blur-md'
+        } border transition-all duration-300 ${
           isTurn
             ? 'bg-slate-900/95 scale-105 shadow-xl'
-            : 'bg-slate-950/65 border-white/10 opacity-75'
+            : 'bg-slate-950/75 border-white/10 opacity-75'
         }`}
         style={
           isTurn
@@ -122,3 +126,5 @@ export const KromaSeat: React.FC<KromaSeatProps> = ({
     </div>
   );
 };
+
+export const KromaSeat = React.memo(KromaSeatInner);

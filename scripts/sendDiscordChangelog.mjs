@@ -33,13 +33,14 @@ if (!WEBHOOK_URL) {
 }
 
 const defaultBullets = [
-  '-deterministic discard reshuffling in online KROMA to eliminate deck desync',
-  '-synced KROMA! last-card shouts across all online players',
-  '-1-click auto-join when accepting friend room invites or links',
-  '-clean host-disconnect notice for guests so matches never freeze'
+  '-fixed online Pisti 99-vs-97 score drift across masked pot sweeps and leftover reveals',
+  '-queued incoming online card plays during animations and mid-round deals so no move is dropped',
+  '-fixed 4P online peer disconnect and mid-match exit bot takeover without false match aborts',
+  '-upgraded 10s mid-round reconnect to restore remaining deck, turn, round, and collected cards',
+  '-clamped online deck cuts to 4..48 with host AFK auto-cut and full rematch stat reset'
 ].join('\n');
 
-const versionTitle = process.argv[2] || 'v1.49.5';
+const versionTitle = process.argv[2] || 'v1.50.0';
 const rawDescription = process.argv[3] || defaultBullets;
 
 const changelogDescription = rawDescription

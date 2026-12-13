@@ -2,6 +2,7 @@ import { logger } from '../utils/logger';
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { Card, GameSettings, Player, ShuffleStyle } from '../types/game';
 import { DetailedRoundScore } from '../core/rules';
+import { buildMaskedRemainingDeckForSeat } from '../core/deck';
 import { multiplayerManager, MultiplayerEvent, LobbyPlayerSlot, VerifiedMultiplayerEvent } from '../features/multiplayer/peerManager';
 import type { UnoCard } from '../features/uno/unoTypes';
 import { friendNetwork } from '../features/friends/friendNetwork';
@@ -308,8 +309,21 @@ export interface UseMultiplayerEventsProps {
   tableCardsRef: React.MutableRefObject<Card[]>;
   setTableCards: React.Dispatch<React.SetStateAction<Card[]>>;
   setDeck?: React.Dispatch<React.SetStateAction<Card[]>>;
+  deckRef?: React.MutableRefObject<Card[]>;
   currentTurnRef: React.MutableRefObject<number>;
+  setCurrentTurn?: React.Dispatch<React.SetStateAction<number>>;
   settingsRef: React.MutableRefObject<GameSettings>;
+  setSettings?: React.Dispatch<React.SetStateAction<GameSettings>>;
+  setRound?: React.Dispatch<React.SetStateAction<number>>;
+  roundRef?: React.MutableRefObject<number>;
+  setLastCollectorIndex?: React.Dispatch<React.SetStateAction<number | null>>;
+  lastCollectorIndexRef?: React.MutableRefObject<number | null>;
+  revealedCardsCatalogRef?: React.MutableRefObject<Map<string, Card>>;
+  authoritativeRoundScoreRef?: React.MutableRefObject<{
+    round: number;
+    team0Score: number;
+    team1Score: number;
+  } | null>;
   matchIntroRef: React.MutableRefObject<unknown>;
   setScreen: (screen: 'menu' | 'game' | 'uno') => void;
   setRoundScores: React.Dispatch<React.SetStateAction<RoundScoresState | null>>;
@@ -335,7 +349,7 @@ export interface UseMultiplayerEventsProps {
   isMultiplayerGameRef: React.MutableRefObject<boolean>;
   isGameOverRef?: React.MutableRefObject<boolean>;
   // Action callbacks
-  onPlayRemoteCard: (targetLocalIdx: number, card: Card) => void;
+  onPlayRemoteCard: (targetLocalIdx: number, cardId: string, revealedCard?: Card) => void;
   onCutDeckAndProceed: (cutIndex: number, overrideCutDeck?: Card[]) => void;
   onTriggerEmote: (targetLocalIdx: number, emoji: string) => void;
   onStartMatchWithDeck: (
@@ -352,7 +366,8 @@ export interface UseMultiplayerEventsProps {
   onStartNextRoundWithDeck: (
     seedDeck: Card[],
     shuffleStyle: ShuffleStyle,
-    startingTurn: number
+    startingTurn: number,
+    isRematch?: boolean
   ) => void;
   onRunWithIntro: (
     intro: {
@@ -372,8 +387,17 @@ export function useMultiplayerEvents({
   tableCardsRef,
   setTableCards,
   setDeck,
+  deckRef,
   currentTurnRef,
+  setCurrentTurn,
   settingsRef,
+  setSettings,
+  setRound,
+  roundRef,
+  setLastCollectorIndex,
+  lastCollectorIndexRef,
+  revealedCardsCatalogRef,
+  authoritativeRoundScoreRef,
   matchIntroRef,
   setScreen,
   setRoundScores,
@@ -491,59 +515,15 @@ export function useMultiplayerEvents({
         const N = settingsRef.current.playerCount;
         const targetLocalIdx = (msg.seatIndex - myMultiplayerSeatRef.current + N) % N;
 
-        const targetPlayer = playersRef.current[targetLocalIdx];
-        if (!targetPlayer) return;
-
-        const foundCard = targetPlayer.hand.find((c: Card) => c.id === msg.cardId);
-        if (foundCard) {
-          // Host anti-cheat check: verify guest did not forge a different suit/value than their dealt card
-          if (
-            multiplayerManager.isHost &&
-            msg.card &&
-            (foundCard.suit !== msg.card.suit || foundCard.value !== msg.card.value)
-          ) {
-            logger.warn(
-              `[Anti-Cheat] Card face mismatch from seat ${msg.seatIndex}: claimed ${msg.card.suit}-${msg.card.value} vs authoritative ${foundCard.suit}-${foundCard.value}. Using authoritative card.`
-            );
-          }
-
-          // For guests holding a masked placeholder for the opponent's card, patch the revealed face before playing
-          const resolvedCard: Card =
-            !multiplayerManager.isHost && msg.card
-              ? { ...foundCard, ...msg.card, id: foundCard.id, faceUp: true }
-              : foundCard;
-
-          if (!multiplayerManager.isHost && msg.card) {
-            const nextPlayers = playersRef.current.map((p, idx) =>
-              idx === targetLocalIdx
-                ? {
-                    ...p,
-                    hand: p.hand.map(c => (c.id === foundCard.id ? resolvedCard : c))
-                  }
-                : p
-            );
-            playersRef.current = nextPlayers;
-            setPlayers(nextPlayers);
-          }
-
-          if (currentTurnRef.current !== targetLocalIdx) {
-            logger.warn(
-              `Turn auto-alignment: seat ${msg.seatIndex} played valid card ${msg.cardId} while local turn was ${currentTurnRef.current}. Syncing turn.`
-            );
-          }
-          onPlayRemoteCard(targetLocalIdx, resolvedCard);
-        } else {
-          logger.warn(
-            `Card desync: player seat ${msg.seatIndex} played ${msg.cardId} but not in local hand!`
-          );
-          if (!multiplayerManager.isHost) {
-            multiplayerManager.send({
-              type: 'REQUEST_RESYNC',
-              seatIndex: myMultiplayerSeatRef.current,
-              senderPeerId: multiplayerManager.instanceId
-            });
-          }
+        if (msg.card && msg.card.symbol !== '?') {
+          revealedCardsCatalogRef?.current.set(msg.cardId, {
+            ...msg.card,
+            id: msg.cardId,
+            faceUp: true
+          });
         }
+
+        onPlayRemoteCard(targetLocalIdx, msg.cardId, msg.card);
       } else if (msg.type === 'REQUEST_RESYNC') {
         if (multiplayerManager.isHost && msg.senderPeerId) {
           const seatIdx = msg.seatIndex;
@@ -578,13 +558,15 @@ export function useMultiplayerEvents({
                   : p.hand.map((c, ci) => ({
                       id: c.id || `masked_${absSeat}_${ci}`,
                       suit: 'spades' as const,
-                      value: 1 as const,
+                      value: 2 as const,
                       symbol: '?',
                       basePoints: 0,
                       isSpecial: false,
                       faceUp: false
                     })),
                 collectedCount: p.collectedCards.length,
+                collectedCards: p.collectedCards.map(c => ({ ...c, faceUp: true })),
+                pistiPairs: p.pistiPairs,
                 pistiCount: p.pistiCount,
                 doublePistiCount: p.doublePistiCount,
                 score: p.score,
@@ -593,19 +575,55 @@ export function useMultiplayerEvents({
               };
             });
             const currentTurnAbs = (myMultiplayerSeatRef.current + currentTurnRef.current) % hostLocalPlayers.length;
+            const rawLastCol = lastCollectorIndexRef?.current ?? null;
+            const lastCollectorSeat =
+              rawLastCol !== null
+                ? (myMultiplayerSeatRef.current + rawLastCol) % hostLocalPlayers.length
+                : null;
+            const maskedRemainingDeck = buildMaskedRemainingDeckForSeat(
+              deckRef?.current || [],
+              seatIdx,
+              (hostLocalPlayers.length === 4 ? 4 : 2)
+            );
             multiplayerManager.sendPrivate(msg.senderPeerId, {
               type: 'MP_FULL_RESYNC',
               seatIndex: seatIdx,
               settings: settingsRef.current,
               slots: activeMultiplayerSlotsRef.current || [],
               players: orientedForGuest,
-              tableCards: tableCardsRef.current,
-              currentTurnSeat: currentTurnAbs
+              tableCards: tableCardsRef.current.map(c =>
+                c.faceUp
+                  ? c
+                  : {
+                      id: c.id,
+                      suit: 'spades' as const,
+                      value: 2 as const,
+                      symbol: '?',
+                      basePoints: 0,
+                      isSpecial: false,
+                      faceUp: false
+                    }
+              ),
+              maskedRemainingDeck,
+              currentTurnSeat: currentTurnAbs,
+              round: roundRef?.current ?? 1,
+              lastCollectorSeat
             });
           }
         }
       } else if (msg.type === 'MP_FULL_RESYNC') {
         if (!multiplayerManager.isHost && Array.isArray(msg.players) && msg.players.length >= 2) {
+          if (msg.settings) {
+            const mergedRules = {
+              ...settingsRef.current,
+              targetScore: msg.settings.targetScore,
+              fiveRuleEnabled: msg.settings.fiveRuleEnabled,
+              playerCount: msg.settings.playerCount,
+              aiDifficulty: msg.settings.aiDifficulty
+            };
+            settingsRef.current = mergedRules;
+            setSettings?.(mergedRules);
+          }
           setMyMultiplayerSeat(msg.seatIndex);
           myMultiplayerSeatRef.current = msg.seatIndex;
           setIsMultiplayerGame(true);
@@ -613,34 +631,68 @@ export function useMultiplayerEvents({
           setIsSpectator(false);
           setActiveMultiplayerSlots(msg.slots || []);
           activeMultiplayerSlotsRef.current = msg.slots || [];
-          const restoredPlayers: Player[] = msg.players.map(p => ({
-            id: p.id,
-            name: p.name,
-            isAI: p.isAI,
-            avatar: p.avatar,
-            avatarId: p.avatarId,
-            customAvatarUrl: p.customAvatarUrl,
-            hand: p.hand,
-            collectedCards: Array.from({ length: p.collectedCount }, (_, i) => ({
-              id: `restored_${p.id}_${i}`,
-              suit: 'spades' as const,
-              value: 1 as const,
-              symbol: '?',
-              basePoints: 0,
-              isSpecial: false,
-              faceUp: false
-            })),
-            pistiPairs: [],
-            pistiCount: p.pistiCount,
-            doublePistiCount: p.doublePistiCount,
-            score: p.score,
-            roundScore: p.roundScore,
-            level: p.level ?? 1
-          }));
+          const restoredPlayers: Player[] = msg.players.map(p => {
+            p.hand.forEach(c => {
+              if (c.symbol !== '?') {
+                revealedCardsCatalogRef?.current.set(c.id, { ...c, faceUp: true });
+              }
+            });
+            (p.collectedCards || []).forEach(c => {
+              if (c.symbol !== '?') {
+                revealedCardsCatalogRef?.current.set(c.id, { ...c, faceUp: true });
+              }
+            });
+            return {
+              id: p.id,
+              name: p.name,
+              isAI: p.isAI,
+              avatar: p.avatar,
+              avatarId: p.avatarId,
+              customAvatarUrl: p.customAvatarUrl,
+              hand: p.hand,
+              collectedCards: Array.isArray(p.collectedCards)
+                ? p.collectedCards
+                : Array.from({ length: p.collectedCount }, (_, i) => ({
+                    id: `restored_${p.id}_${i}`,
+                    suit: 'spades' as const,
+                    value: 2 as const,
+                    symbol: '?',
+                    basePoints: 0,
+                    isSpecial: false,
+                    faceUp: false
+                  })),
+              pistiPairs: Array.isArray(p.pistiPairs) ? p.pistiPairs : [],
+              pistiCount: p.pistiCount,
+              doublePistiCount: p.doublePistiCount,
+              score: p.score,
+              roundScore: p.roundScore,
+              level: p.level ?? 1
+            };
+          });
           playersRef.current = restoredPlayers;
           setPlayers(restoredPlayers);
           tableCardsRef.current = msg.tableCards || [];
           setTableCards(msg.tableCards || []);
+          if (Array.isArray(msg.maskedRemainingDeck)) {
+            if (deckRef) deckRef.current = msg.maskedRemainingDeck;
+            setDeck?.(msg.maskedRemainingDeck);
+          }
+          const N = restoredPlayers.length;
+          const relTurn = (msg.currentTurnSeat - msg.seatIndex + N) % N;
+          currentTurnRef.current = relTurn;
+          setCurrentTurn?.(relTurn);
+          if (typeof msg.round === 'number') {
+            if (roundRef) roundRef.current = msg.round;
+            setRound?.(msg.round);
+          }
+          if (msg.lastCollectorSeat !== undefined) {
+            const relCol =
+              msg.lastCollectorSeat !== null
+                ? (msg.lastCollectorSeat - msg.seatIndex + N) % N
+                : null;
+            if (lastCollectorIndexRef) lastCollectorIndexRef.current = relCol;
+            setLastCollectorIndex?.(relCol);
+          }
           setPeerReconnectingSeconds(null);
           setIsMultiplayerOpen(false);
           setScreen('game');
@@ -651,11 +703,18 @@ export function useMultiplayerEvents({
           setRoundScores(null);
           const N = settingsRef.current.playerCount;
           const guestStartingTurn = (msg.startingTurnSeat - myMultiplayerSeatRef.current + N) % N;
-          onStartNextRoundWithDeck(msg.seedDeck, msg.shuffleStyle, guestStartingTurn);
+          onStartNextRoundWithDeck(msg.seedDeck, msg.shuffleStyle, guestStartingTurn, false);
         }
       } else if (msg.type === 'MP_ROUND_SCORE_SYNC') {
         if (!multiplayerManager.isHost) {
           // Host is authoritative on round scores (eliminates 1-2 pt drift from masked pot/hand reveals)
+          if (authoritativeRoundScoreRef) {
+            authoritativeRoundScoreRef.current = {
+              round: msg.round,
+              team0Score: msg.team0Score,
+              team1Score: msg.team1Score
+            };
+          }
           const myTeam = myMultiplayerSeatRef.current % 2;
           const myScore = myTeam === 0 ? msg.team0Score : msg.team1Score;
           const oppScore = myTeam === 0 ? msg.team1Score : msg.team0Score;
@@ -665,6 +724,11 @@ export function useMultiplayerEvents({
           }));
           playersRef.current = synced;
           setPlayers(synced);
+          const target = settingsRef.current.targetScore;
+          const isSingleRound = target <= 25 || target === 1;
+          const isOver =
+            isSingleRound || ((myScore >= target || oppScore >= target) && myScore !== oppScore);
+          setRoundScores(prev => (prev ? { ...prev, isGameOver: prev.isGameOver || isOver } : prev));
         }
       } else if (msg.type === 'MP_ROUND_READY') {
         setReadySeatsForNextRound(prev => {
@@ -703,36 +767,31 @@ export function useMultiplayerEvents({
         setPeerReconnectingSeconds(null);
       } else if (msg.type === 'PEER_DISCONNECTED') {
         setPeerReconnectingSeconds(null);
-        if (!isMultiplayerGameRef.current) return;
-        if (!multiplayerManager.isHost && !isGameOverRef?.current) {
-          setMatchAbortedInfo({
-            senderName: 'Oda Kurucusu',
-            reason: 'disconnect'
-          });
-          return;
-        }
+        if (!isMultiplayerGameRef.current || isGameOverRef?.current) return;
 
         const slots = activeMultiplayerSlotsRef.current || [];
         const disconnectedPeerId = msg.peerId;
         const hostSlot = slots.find(s => s.seatIndex === 0 || s.isHost);
 
-        // If the Host disconnected, the room cannot continue
-        if (!multiplayerManager.isHost && hostSlot && disconnectedPeerId === hostSlot.peerId) {
-          setMatchAbortedInfo({
-            senderName: hostSlot.name || 'Oda Kurucu',
-            reason: 'disconnect'
-          });
+        // On Guest: ONLY abort if Guest's own connection died (!disconnectedPeerId) OR if the Host disconnected!
+        // When another Guest drops in a 4-player match, wait for Host's MP_BOT_TAKEOVER instead of false-aborting.
+        if (!multiplayerManager.isHost) {
+          if (!disconnectedPeerId || (hostSlot && disconnectedPeerId === hostSlot.peerId)) {
+            setMatchAbortedInfo({
+              senderName: hostSlot?.name || 'Oda Kurucusu',
+              reason: 'disconnect'
+            });
+          }
           return;
         }
 
-        // If a Guest disconnected in a 4-player match (or if Host handles takeover while other humans remain)
+        // If a Guest disconnected in a 4-player match (Host handles seamless Bot takeover while >=2 humans remain)
         if (multiplayerManager.isHost && disconnectedPeerId) {
           const droppedSlot = slots.find(s => s.peerId === disconnectedPeerId && !s.isHost && !s.isAI);
           if (droppedSlot) {
             const remainingHumans = slots.filter(
               s => s.peerId !== disconnectedPeerId && !s.isAI && s.peerId && s.peerId !== ''
             );
-            // In 4-player mode with at least 2 humans left (Host + at least 1 Guest), convert seat to Bot instead of aborting!
             if (slots.length === 4 && remainingHumans.length >= 2) {
               const botName = `${droppedSlot.name} (Bot)`;
               const botAvatar = '🤖';
@@ -763,10 +822,24 @@ export function useMultiplayerEvents({
               });
               return;
             }
+            // Fewer than 2 humans remain in 4P (or 1v1 opponent dropped) -> notify any remaining peer & end
+            if (slots.length === 4 && multiplayerManager.isConnected) {
+              multiplayerManager.send({
+                type: 'MP_MATCH_ABORTED',
+                reason: 'disconnect',
+                senderName: droppedSlot.name || 'Rakip',
+                senderPeerId: multiplayerManager.instanceId
+              });
+            }
+            setMatchAbortedInfo({
+              senderName: droppedSlot.name || 'Rakip',
+              reason: 'disconnect'
+            });
+            return;
           }
         }
 
-        // Default fallback for 1v1 disconnect
+        // Default fallback (e.g. Host's own network timed out)
         if (multiplayerManager.isHost) {
           setMatchAbortedInfo({
             senderName: 'Rakip',
@@ -814,7 +887,7 @@ export function useMultiplayerEvents({
           setPlayers(resetScores);
           const N = settingsRef.current.playerCount;
           const guestStartingTurn = (msg.startingTurnSeat - myMultiplayerSeatRef.current + N) % N;
-          onStartNextRoundWithDeck(msg.seedDeck, msg.shuffleStyle, guestStartingTurn);
+          onStartNextRoundWithDeck(msg.seedDeck, msg.shuffleStyle, guestStartingTurn, true);
         }
       } else if (msg.type === 'MP_DECK_CUT') {
         if (msg.senderPeerId === multiplayerManager.instanceId) return;
@@ -828,6 +901,11 @@ export function useMultiplayerEvents({
         }
       } else if (msg.type === 'MP_CARD_REVEAL') {
         if (!multiplayerManager.isHost && Array.isArray(msg.cards) && msg.cards.length > 0) {
+          msg.cards.forEach(c => {
+            if (c && c.id && c.symbol !== '?') {
+              revealedCardsCatalogRef?.current.set(c.id, { ...c, faceUp: true });
+            }
+          });
           const revealMap = new Map<string, Card>(msg.cards.map(c => [c.id, c]));
           const patchCard = (c: Card): Card => {
             const rev = revealMap.get(c.id);
@@ -867,14 +945,61 @@ export function useMultiplayerEvents({
         if (msg.gameType && msg.gameType !== 'pisti') return;
         // Ignore post-match departures so finished games never record a phantom win
         if (isGameOverRef?.current) return;
+
+        const senderPeerId =
+          (msg as VerifiedMultiplayerEvent)._verifiedSenderId || msg.senderPeerId;
+        const slots = activeMultiplayerSlotsRef.current || [];
+        const leaverSlot = senderPeerId ? slots.find(s => s.peerId === senderPeerId) : undefined;
+
+        // In 4P mode, if a non-host Guest leaves while >=2 humans remain, convert seat to Bot instead of killing the match!
+        if (slots.length === 4 && leaverSlot && !leaverSlot.isHost && !leaverSlot.isAI) {
+          const remainingHumans = slots.filter(
+            s => s.peerId !== senderPeerId && !s.isAI && s.peerId && s.peerId !== ''
+          );
+          if (remainingHumans.length >= 2) {
+            if (multiplayerManager.isHost) {
+              const botName = `${leaverSlot.name} (Bot)`;
+              const botAvatar = '🤖';
+              const botAvatarId = leaverSlot.avatarId || 'lion';
+              const nextSlots = slots.map(s =>
+                s.seatIndex === leaverSlot.seatIndex
+                  ? { ...s, isAI: true, name: botName, avatar: botAvatar, avatarId: botAvatarId }
+                  : s
+              );
+              activeMultiplayerSlotsRef.current = nextSlots;
+              setActiveMultiplayerSlots(nextSlots);
+
+              const N = settingsRef.current.playerCount;
+              const localIdx = (leaverSlot.seatIndex - myMultiplayerSeatRef.current + N) % N;
+              const nextPlayers = playersRef.current.map((p, idx) =>
+                idx === localIdx ? { ...p, isAI: true, name: botName, avatar: botAvatar } : p
+              );
+              playersRef.current = nextPlayers;
+              setPlayers(nextPlayers);
+
+              multiplayerManager.send({
+                type: 'MP_BOT_TAKEOVER',
+                seatIndex: leaverSlot.seatIndex,
+                botName,
+                botAvatar,
+                botAvatarId,
+                senderPeerId: multiplayerManager.instanceId
+              });
+            }
+            return;
+          }
+        }
+
         setPeerReconnectingSeconds(null);
         const reason: 'surrender' | 'disconnect' = msg.reason === 'disconnect' ? 'disconnect' : 'surrender';
         setMatchAbortedInfo({
           senderName: msg.senderName || 'Rakip oyuncu',
           reason
         });
-        if (!isSpectatorRef.current && playersRef.current.length >= 2) {
-          recordMatchStats(true, 50, 0, 0, false, msg.senderName || 'Online Rakip');
+        const isOpposingTeamLeaver =
+          !leaverSlot || leaverSlot.seatIndex % 2 !== myMultiplayerSeatRef.current % 2;
+        if (!isSpectatorRef.current && playersRef.current.length >= 2 && reason === 'surrender' && isOpposingTeamLeaver) {
+          recordMatchStats(true, 50, 0, 0, false, msg.senderName || 'Online Rakip', 0);
           setUserProfile(getUserProfile());
           friendNetwork.announcePresence();
         }

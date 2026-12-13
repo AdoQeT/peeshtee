@@ -303,3 +303,25 @@ export function buildMaskedCutDeckForSeat(
 
   return cutDeck.map(c => (visibleIds.has(c.id) ? { ...c } : createMaskedCard(c.id)));
 }
+
+/**
+ * Builds a guest-specific remaining deck for mid-round reconnect (MP_FULL_RESYNC) where ONLY
+ * future refill cards destined for targetSeat have real faces and all other cards stay masked.
+ */
+export function buildMaskedRemainingDeckForSeat(
+  remainingDeck: Card[],
+  targetSeat: number,
+  playerCount: 2 | 4
+): Card[] {
+  const visibleIds = new Set<string>();
+  const simDeck = [...remainingDeck];
+  while (simDeck.length > 0) {
+    for (let seat = 0; seat < playerCount; seat++) {
+      for (let i = 0; i < 4; i++) {
+        const c = simDeck.pop();
+        if (c && seat === targetSeat) visibleIds.add(c.id);
+      }
+    }
+  }
+  return remainingDeck.map(c => (visibleIds.has(c.id) ? { ...c } : createMaskedCard(c.id)));
+}

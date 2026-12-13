@@ -164,6 +164,8 @@ export function usePistiGame({
 
   const [isShaking, setIsShaking] = useState(false);
   const [deckCutState, setDeckCutState] = useState<DeckCutState | null>(null);
+  const deckCutStateRef = useRef<DeckCutState | null>(null);
+  deckCutStateRef.current = deckCutState;
   const [pendingDealContext, setPendingDealContext] = useState<PendingDealContext | null>(null);
   const pendingDealContextRef = useRef<PendingDealContext | null>(null);
 
@@ -240,11 +242,28 @@ export function usePistiGame({
   ]);
 
   // Live state refs
+  const deckRef = useRef<Card[]>(deck);
+  deckRef.current = deck;
   const tableCardsRef = useRef<Card[]>(tableCards);
   tableCardsRef.current = tableCards;
   playersRef.current = players;
   const dealTimersRef = useRef<number[]>([]);
   const matchStatsRecordedRef = useRef(false);
+  const revealedCardsCatalogRef = useRef<Map<string, Card>>(new Map());
+  const authoritativeRoundScoreRef = useRef<{
+    round: number;
+    team0Score: number;
+    team1Score: number;
+  } | null>(null);
+  const pendingRemotePlaysRef = useRef<
+    Array<{ playerIndex: number; cardId: string; revealedCard?: Card }>
+  >([]);
+  const lastLocalPlayedCardIdRef = useRef<string>('');
+
+  const resolveRevealedCard = useCallback((card: Card): Card => {
+    const rev = revealedCardsCatalogRef.current.get(card.id);
+    return rev ? { ...card, ...rev, id: card.id } : card;
+  }, []);
 
   const {
     flyingCards,
@@ -262,8 +281,12 @@ export function usePistiGame({
   const currentTurnRef = useRef<number>(currentTurn);
   currentTurnRef.current = currentTurn;
   const [round, setRound] = useState<number>(1);
+  const roundRef = useRef<number>(round);
+  roundRef.current = round;
   const [dealerIndex, setDealerIndex] = useState<number>(1);
   const [lastCollectorIndex, setLastCollectorIndex] = useState<number | null>(null);
+  const lastCollectorIndexRef = useRef<number | null>(lastCollectorIndex);
+  lastCollectorIndexRef.current = lastCollectorIndex;
   const [activeSlam, setActiveSlam] = useState<SlamEvent | null>(null);
   const [seenCards, setSeenCards] = useState<Card[]>([]);
 
@@ -613,6 +636,11 @@ export function usePistiGame({
       setFlyingCards([]);
       setHiddenCardIds(new Set());
       setRecentCapture(null);
+      matchStatsRecordedRef.current = false;
+      authoritativeRoundScoreRef.current = null;
+      revealedCardsCatalogRef.current.clear();
+      pendingRemotePlaysRef.current = [];
+      lastLocalPlayedCardIdRef.current = '';
       setRound(1);
       // In Multiplayer: Seat 0 always starts first in Round 1
       const startingTurn = isMp
@@ -671,8 +699,8 @@ export function usePistiGame({
         sound.playWashScramble();
 
         const plannedBotCut = Math.max(
-          3,
-          Math.min(49, Math.round(26 + (Math.random() + Math.random() + Math.random() - 1.5) * 24))
+          4,
+          Math.min(48, Math.round(26 + (Math.random() + Math.random() + Math.random() - 1.5) * 22))
         );
         setDeckCutState({
           isActive: true,
@@ -706,6 +734,15 @@ export function usePistiGame({
             }
           }, 10000);
           dealTimersRef.current.push(safetyCutTimer);
+        } else if (isMp && multiplayerManager.isHost && isHuman) {
+          // Safety fallback: if Host themselves is the cutter and is AFK/backgrounded for 12s, auto-cut
+          const hostAfkCutTimer = window.setTimeout(() => {
+            if (pendingDealContextRef.current) {
+              const fallbackCut = Math.floor(18 + Math.random() * 18);
+              handleCutDeckAndProceed(fallbackCut);
+            }
+          }, 12000);
+          dealTimersRef.current.push(hostAfkCutTimer);
         }
       }, shuffleDuration);
 
@@ -737,8 +774,10 @@ export function usePistiGame({
       if (!activeCtx) return;
       const { seedDeck, configuredSettings, isMp, mySeat, startingTurn } = activeCtx;
 
-      // Slices and cuts the deck freely at the chosen position (1 to 51)!
-      const validIndex = Math.max(1, Math.min(cutIndex, seedDeck.length - 1));
+      // Clamp deck cut to [4, 48] so both split packets always hold at least 4 physical cards!
+      const minCut = Math.min(4, Math.max(1, seedDeck.length - 1));
+      const maxCut = Math.max(minCut, seedDeck.length - 4);
+      const validIndex = Math.max(minCut, Math.min(cutIndex, maxCut));
 
       // Guest cutter sends MP_DECK_CUT to Host and waits for Host's MP_PRIVATE_DEAL_VIEW before proceeding!
       if (isMp && !multiplayerManager.isHost && !overrideCutDeck) {
@@ -758,7 +797,7 @@ export function usePistiGame({
       setPendingDealContext(null);
 
       const cutDeck = overrideCutDeck
-        ? [...overrideCutDeck]
+        ? overrideCutDeck.map(resolveRevealedCard)
         : [...seedDeck.slice(validIndex), ...seedDeck.slice(0, validIndex)];
 
       // Host broadcasts MP_DECK_CUT and sends private masked deal views to each guest seat (C2)
@@ -1148,7 +1187,7 @@ export function usePistiGame({
 
       dealTimersRef.current.push(timerPot);
     },
-    [pendingDealContext, deckCutState, runDealChoreography, showDevToast, setFlyingCards]
+    [pendingDealContext, deckCutState, runDealChoreography, showDevToast, setFlyingCards, resolveRevealedCard]
   );
 
   // Standard Singleplayer Start
@@ -1240,7 +1279,12 @@ export function usePistiGame({
 
   // Start Next Round (Supports both Singleplayer and Synchronized Multiplayer)
   const startNextRoundWithDeck = useCallback(
-    (seedDeck: Card[], chosenShuffle: ShuffleStyle, nextStartingTurn: number) => {
+    (
+      seedDeck: Card[],
+      chosenShuffle: ShuffleStyle,
+      nextStartingTurn: number,
+      isRematch: boolean = false
+    ) => {
       clearScheduledTimers();
       sound.playClick();
       setRoundScores(null);
@@ -1262,7 +1306,16 @@ export function usePistiGame({
         isDone: false,
         isFast: false
       });
-      setRound(r => r + 1);
+      authoritativeRoundScoreRef.current = null;
+      revealedCardsCatalogRef.current.clear();
+      pendingRemotePlaysRef.current = [];
+      lastLocalPlayedCardIdRef.current = '';
+      if (isRematch) {
+        matchStatsRecordedRef.current = false;
+        setRound(1);
+      } else {
+        setRound(r => r + 1);
+      }
       setCurrentTurn(nextStartingTurn);
       setLastCollectorIndex(null);
       setActiveSlam(null);
@@ -1351,6 +1404,15 @@ export function usePistiGame({
             }
           }, 10000);
           dealTimersRef.current.push(safetyCutTimer);
+        } else if (isMp && multiplayerManager.isHost && isHuman) {
+          // Safety fallback: if Host themselves is the cutter and is AFK/backgrounded for 12s, auto-cut
+          const hostAfkCutTimer = window.setTimeout(() => {
+            if (pendingDealContextRef.current) {
+              const fallbackCut = Math.floor(18 + Math.random() * 18);
+              handleCutDeckAndProceed(fallbackCut);
+            }
+          }, 12000);
+          dealTimersRef.current.push(hostAfkCutTimer);
         }
       }, shuffleDuration);
       dealTimersRef.current.push(t);
@@ -1417,10 +1479,34 @@ export function usePistiGame({
       isRemoteMultiplayerMove: boolean = false
     ) => {
       // Guard against click spam while dealing, shuffling, busy, already action-locked, out-of-turn, spectator, or card not in hand
-      if (!isRemoteMultiplayerMove && isSpectatorRef?.current) {
+      if (!isRemoteMultiplayerMove && (isSpectatorRef?.current || lastLocalPlayedCardIdRef.current === card.id)) {
         return;
       }
-      if (
+      if (isRemoteMultiplayerMove) {
+        if (
+          isBusyRef.current ||
+          isDealingAnimationRef.current ||
+          isShufflingRef.current ||
+          isActionLockedRef.current ||
+          deckCutStateRef.current?.isActive
+        ) {
+          if (!pendingRemotePlaysRef.current.some(item => item.cardId === card.id)) {
+            pendingRemotePlaysRef.current.push({
+              playerIndex,
+              cardId: card.id,
+              revealedCard: card
+            });
+          }
+          return;
+        }
+        if (currentTurnRef.current !== playerIndex) {
+          currentTurnRef.current = playerIndex;
+          setCurrentTurn(playerIndex);
+        }
+        if (!playersRef.current[playerIndex]?.hand.some(c => c.id === card.id)) {
+          return;
+        }
+      } else if (
         isBusyRef.current ||
         isDealingAnimationRef.current ||
         isShufflingRef.current ||
@@ -1429,6 +1515,8 @@ export function usePistiGame({
         !playersRef.current[playerIndex]?.hand.some(c => c.id === card.id)
       ) {
         return;
+      } else {
+        lastLocalPlayedCardIdRef.current = card.id;
       }
       isActionLockedRef.current = true;
       isBusyRef.current = true;
@@ -1591,10 +1679,38 @@ export function usePistiGame({
               const oBreakdown = calculateRoundBreakdown(latestPlayers[1], false);
               const isUserWin =
                 playerIndex === 0 || (latestPlayers.length === 4 && playerIndex === 2);
+              const oppName = latestPlayers[1]?.name || 'Rakip';
+
+              if (
+                isMultiplayerGameRef.current &&
+                isMultiplayerHostRef.current &&
+                multiplayerManager.isConnected
+              ) {
+                const hostTeam = myMultiplayerSeatRef.current % 2;
+                const uScore = isUserWin ? Math.max(settingsRef.current.targetScore, 50) : (latestPlayers[0]?.score || 0);
+                const oScore = isUserWin ? (latestPlayers[1]?.score || 0) : Math.max(settingsRef.current.targetScore, 50);
+                multiplayerManager.send({
+                  type: 'MP_ROUND_SCORE_SYNC',
+                  team0Score: hostTeam === 0 ? uScore : oScore,
+                  team1Score: hostTeam === 0 ? oScore : uScore,
+                  round: roundRef.current,
+                  senderPeerId: multiplayerManager.instanceId
+                });
+              }
+
               if (!isSpectatorRef?.current && !matchStatsRecordedRef.current) {
                 matchStatsRecordedRef.current = true;
-                recordMatchStats(isUserWin, isUserWin ? 50 : 0, isUserWin ? 1 : 0, 0, false);
+                recordMatchStats(
+                  isUserWin,
+                  isUserWin ? 50 : 0,
+                  isUserWin ? 1 : 0,
+                  0,
+                  false,
+                  oppName,
+                  isUserWin ? 0 : 50
+                );
                 setUserProfile(getUserProfile());
+                friendNetwork.announcePresence();
               }
               setRoundScores({
                 user: uBreakdown,
@@ -1602,6 +1718,7 @@ export function usePistiGame({
                 winner: actingPlayer,
                 isGameOver: true
               });
+              isActionLockedRef.current = false;
               setIsActionLocked(false);
             }, 1600);
             dealTimersRef.current.push(winTimer);
@@ -1610,8 +1727,11 @@ export function usePistiGame({
 
           // Case A: Card does NOT sweep
           if (!evaluation.isSweep) {
-            setCurrentTurn(curr => nextTurnIndex(curr, currentPlayers.length));
+            const nextTurn = nextTurnIndex(currentTurnRef.current, currentPlayers.length);
+            currentTurnRef.current = nextTurn;
+            setCurrentTurn(nextTurn);
             setTurnTimeRemaining(15);
+            isActionLockedRef.current = false;
             setIsActionLocked(false);
             return;
           }
@@ -1671,14 +1791,31 @@ export function usePistiGame({
               outcome.isPistiLike,
               outcome.captureLabel,
               () => {
+                // Re-resolve captured pile against revealedCardsCatalogRef so MP_CARD_REVEAL packets
+                // arriving mid-sweep never get overwritten by a stale masked closure!
+                const freshPile = updatedPile.map(c => {
+                  const rev = revealedCardsCatalogRef.current.get(c.id);
+                  return rev ? { ...c, ...rev, id: c.id, faceUp: true } : { ...c, faceUp: true };
+                });
+                const freshPlaced = freshPile[freshPile.length - 1] || placedCard;
+                const freshOutcome = resolvePlayOutcome(
+                  freshPile.slice(0, -1),
+                  freshPlaced,
+                  settingsRef.current.fiveRuleEnabled
+                );
                 setPlayers(prev =>
                   prev.map((p, idx) =>
-                    idx === playerIndex ? applySweepToPlayer(p, updatedPile, placedCard, outcome) : p
+                    idx === playerIndex
+                      ? applySweepToPlayer(p, freshPile, freshPlaced, freshOutcome)
+                      : p
                   )
                 );
 
-                setCurrentTurn(curr => nextTurnIndex(curr, playersRef.current.length));
+                const nextTurn = nextTurnIndex(currentTurnRef.current, playersRef.current.length);
+                currentTurnRef.current = nextTurn;
+                setCurrentTurn(nextTurn);
                 setTurnTimeRemaining(15);
+                isActionLockedRef.current = false;
                 setIsActionLocked(false);
               }
             );
@@ -1689,11 +1826,97 @@ export function usePistiGame({
 
       setFlyingCards(prev => [...prev, flyData]);
     },
-    [triggerShake, animateSweepToCollector, settingsRef, myMultiplayerSeatRef, isMultiplayerGameRef, isMultiplayerHostRef, setHiddenCardIds, setFlyingCards]
+    [triggerShake, animateSweepToCollector, settingsRef, myMultiplayerSeatRef, isMultiplayerGameRef, isMultiplayerHostRef, setHiddenCardIds, setFlyingCards, isSpectatorRef, onBotReaction, setUserProfile]
+  );
+
+  /**
+   * Queues incoming MP_CARD_PLAYED moves while local flight/sweep/deal animations are running
+   * and executes them in exact FIFO order as soon as the table settles (zero dropped remote moves).
+   */
+  const executeOrQueueRemotePlay = useCallback(
+    (playerIndex: number, cardId: string, revealedCard?: Card) => {
+      if (revealedCard && revealedCard.symbol !== '?') {
+        revealedCardsCatalogRef.current.set(cardId, { ...revealedCard, id: cardId, faceUp: true });
+      }
+
+      const allHandsEmpty = playersRef.current.every(p => p.hand.length === 0);
+      const waitingForDeal =
+        Boolean(deckCutStateRef.current?.isActive) ||
+        (allHandsEmpty && deckRef.current.length > 0);
+      const busyNow =
+        isBusyRef.current ||
+        isDealingAnimationRef.current ||
+        isShufflingRef.current ||
+        isActionLockedRef.current ||
+        waitingForDeal;
+
+      if (busyNow) {
+        if (!pendingRemotePlaysRef.current.some(item => item.cardId === cardId)) {
+          pendingRemotePlaysRef.current.push({ playerIndex, cardId, revealedCard });
+        }
+        return;
+      }
+
+      const targetPlayer = playersRef.current[playerIndex];
+      const foundCard = targetPlayer?.hand.find(c => c.id === cardId);
+      if (!foundCard) {
+        logger.warn(
+          `Card desync: player localIdx ${playerIndex} played ${cardId} while idle, requesting resync.`
+        );
+        if (!multiplayerManager.isHost && multiplayerManager.isConnected) {
+          multiplayerManager.send({
+            type: 'REQUEST_RESYNC',
+            seatIndex: myMultiplayerSeatRef.current,
+            senderPeerId: multiplayerManager.instanceId
+          });
+        }
+        return;
+      }
+
+      if (
+        multiplayerManager.isHost &&
+        revealedCard &&
+        (foundCard.suit !== revealedCard.suit || foundCard.value !== revealedCard.value)
+      ) {
+        logger.warn(
+          `[Anti-Cheat] Card face mismatch on localIdx ${playerIndex}: claimed ${revealedCard.suit}-${revealedCard.value} vs authoritative ${foundCard.suit}-${foundCard.value}.`
+        );
+      }
+
+      const resolvedCard: Card =
+        !multiplayerManager.isHost && revealedCard
+          ? { ...foundCard, ...revealedCard, id: foundCard.id, faceUp: true }
+          : foundCard;
+
+      if (!multiplayerManager.isHost && revealedCard) {
+        const nextPlayers = playersRef.current.map((p, idx) =>
+          idx === playerIndex
+            ? { ...p, hand: p.hand.map(c => (c.id === foundCard.id ? resolvedCard : c)) }
+            : p
+        );
+        playersRef.current = nextPlayers;
+        setPlayers(nextPlayers);
+      }
+
+      currentTurnRef.current = playerIndex;
+      setCurrentTurn(playerIndex);
+      handlePlayCardWithAnimation(playerIndex, resolvedCard, undefined, 0, true);
+    },
+    [handlePlayCardWithAnimation, myMultiplayerSeatRef, playersRef]
   );
 
   const startOnTableCounting = useCallback(
-    (finalPlayersState: Player[]) => {
+    (rawFinalPlayersState: Player[]) => {
+      const finalPlayersState = rawFinalPlayersState.map(p => ({
+        ...p,
+        collectedCards: p.collectedCards.map(resolveRevealedCard),
+        pistiPairs: p.pistiPairs.map(pair => ({
+          ...pair,
+          bottomCard: resolveRevealedCard(pair.bottomCard),
+          topCard: resolveRevealedCard(pair.topCard)
+        }))
+      }));
+
       const {
         userSide: userSideAggregate,
         oppSide: oppSideAggregate,
@@ -1703,22 +1926,40 @@ export function usePistiGame({
         oppHasMajority,
         userBreakdown: uBreakdown,
         oppBreakdown: oBreakdown,
-        newUserScore,
-        newOppScore,
-        gameOver,
+        newUserScore: computedUserScore,
+        newOppScore: computedOppScore,
+        gameOver: computedGameOver,
         userPistiPoints: uPistiPts,
         oppPistiPoints: oPistiPts
       } = scoreRound(finalPlayersState, settingsRef.current.targetScore);
 
+      let newUserScore = computedUserScore;
+      let newOppScore = computedOppScore;
+      let gameOver = computedGameOver;
+
       // Host broadcasts authoritative round scores so all guests stay 100% synced (no 1-2 pt drift)
       if (isMultiplayerGameRef.current && isMultiplayerHostRef.current && multiplayerManager.isConnected) {
+        const hostTeam = myMultiplayerSeatRef.current % 2;
         multiplayerManager.send({
           type: 'MP_ROUND_SCORE_SYNC',
-          team0Score: newUserScore,
-          team1Score: newOppScore,
-          round: round,
+          team0Score: hostTeam === 0 ? newUserScore : newOppScore,
+          team1Score: hostTeam === 0 ? newOppScore : newUserScore,
+          round: roundRef.current,
           senderPeerId: multiplayerManager.instanceId
         });
+      } else if (isMultiplayerGameRef.current && !isMultiplayerHostRef.current) {
+        // If Host's MP_ROUND_SCORE_SYNC arrived before Guest's counting ceremony began, enforce it!
+        const authSync = authoritativeRoundScoreRef.current;
+        if (authSync && authSync.round === roundRef.current) {
+          const myTeam = myMultiplayerSeatRef.current % 2;
+          newUserScore = myTeam === 0 ? authSync.team0Score : authSync.team1Score;
+          newOppScore = myTeam === 0 ? authSync.team1Score : authSync.team0Score;
+          const target = settingsRef.current.targetScore;
+          const isSingleRound = target <= 25 || target === 1;
+          gameOver =
+            isSingleRound ||
+            ((newUserScore >= target || newOppScore >= target) && newUserScore !== newOppScore);
+        }
       }
 
       let matchWinner: Player | null = null;
@@ -1804,7 +2045,7 @@ export function usePistiGame({
         countTimerRef.current = null;
       }
     },
-    [settingsRef, setUserProfile, showDevToast]
+    [settingsRef, setUserProfile, showDevToast, resolveRevealedCard, isMultiplayerGameRef, isMultiplayerHostRef, myMultiplayerSeatRef, isSpectatorRef]
   );
 
   const handleUpdateCountingProgress = useCallback(
@@ -1994,13 +2235,32 @@ export function usePistiGame({
           false,
           `SON EL (+${leftover.length} KART)`,
           () => {
-            const updatedPlayers = awardLeftoverToCollector(
-              playersRef.current,
-              lastCollectorIndex,
-              leftover
-            );
-            setIsActionLocked(false);
-            startOnTableCounting(updatedPlayers);
+            const finalizeLeftover = () => {
+              const resolvedLeftover = leftover.map(c => {
+                const rev = revealedCardsCatalogRef.current.get(c.id);
+                return rev ? { ...c, ...rev, id: c.id, faceUp: true } : { ...c, faceUp: true };
+              });
+              const updatedPlayers = awardLeftoverToCollector(
+                playersRef.current,
+                lastCollectorIndex,
+                resolvedLeftover
+              );
+              isActionLockedRef.current = false;
+              setIsActionLocked(false);
+              startOnTableCounting(updatedPlayers);
+            };
+
+            const stillHasMasked =
+              isMultiplayerGameRef.current &&
+              !isMultiplayerHostRef.current &&
+              leftover.some(c => c.symbol === '?' && !revealedCardsCatalogRef.current.has(c.id));
+
+            if (stillHasMasked) {
+              const waitRevealTimer = window.setTimeout(finalizeLeftover, 180);
+              dealTimersRef.current.push(waitRevealTimer);
+            } else {
+              finalizeLeftover();
+            }
           }
         );
       } else {
@@ -2116,6 +2376,45 @@ export function usePistiGame({
   const isBusyRef = useRef(false);
   isBusyRef.current = isBusy;
 
+  // Flush queued remote multiplayer plays FIFO as soon as local animations/deals settle
+  useEffect(() => {
+    if (
+      screen !== 'game' ||
+      isBusy ||
+      isDealingAnimation ||
+      isShuffling ||
+      isActionLocked ||
+      deckCutState?.isActive ||
+      onTableCount.isActive ||
+      onTableCount.isDone ||
+      roundScores?.isGameOver
+    ) {
+      return;
+    }
+    if (pendingRemotePlaysRef.current.length === 0) return;
+    const allHandsEmpty = playersRef.current.every(p => p.hand.length === 0);
+    if (allHandsEmpty && deckRef.current.length > 0) return;
+
+    const nextMove = pendingRemotePlaysRef.current.shift();
+    if (nextMove) {
+      executeOrQueueRemotePlay(nextMove.playerIndex, nextMove.cardId, nextMove.revealedCard);
+    }
+  }, [
+    screen,
+    isBusy,
+    isDealingAnimation,
+    isShuffling,
+    isActionLocked,
+    deckCutState?.isActive,
+    onTableCount.isActive,
+    onTableCount.isDone,
+    roundScores?.isGameOver,
+    players,
+    deck.length,
+    executeOrQueueRemotePlay,
+    playersRef
+  ]);
+
   // Synchronous Ready-Check calculation for Multiplayer Next Round
   const slotsReadiness = useMemo<SlotReadinessInfo[]>(() => {
     if (!isMultiplayerGame) return [];
@@ -2211,21 +2510,22 @@ export function usePistiGame({
         startingTurnSeat: 0,
         senderPeerId: multiplayerManager.instanceId
       });
-      startNextRoundWithDeck(freshDeck, randomStyle, hostTurn);
+      startNextRoundWithDeck(freshDeck, randomStyle, hostTurn, true);
     }
   }, [
     players.length,
     isMultiplayerGame,
     startNextRoundWithDeck,
-    setReadySeatsForNextRound
+    setReadySeatsForNextRound,
+    playersRef
   ]);
 
-  // Host Synchronous Auto-Start (Next Round OR Post-Match Rematch)
+  // Host Synchronous Auto-Start (Next Round OR Post-Match Rematch, including five_slam game over)
   useEffect(() => {
     if (
       !isMultiplayerGame ||
       !multiplayerManager.isHost ||
-      !onTableCount.isDone ||
+      (!onTableCount.isDone && !roundScores?.isGameOver) ||
       humanSlots.length === 0
     ) {
       return;
@@ -2299,7 +2599,8 @@ export function usePistiGame({
           multiplayerManager.send({
             type: 'MP_MATCH_ABORTED',
             reason: 'surrender',
-            senderName: userProfile.name
+            senderName: userProfile.name,
+            senderPeerId: multiplayerManager.instanceId
           });
         }
         multiplayerManager.leaveRoom(false);
@@ -2342,6 +2643,7 @@ export function usePistiGame({
     // Game Core State
     deck,
     setDeck,
+    deckRef,
     tableCards,
     setTableCards,
     tableCardsRef,
@@ -2352,8 +2654,15 @@ export function usePistiGame({
     setCurrentTurn,
     currentTurnRef,
     round,
+    setRound,
+    roundRef,
     dealerIndex,
     lastCollectorIndex,
+    setLastCollectorIndex,
+    lastCollectorIndexRef,
+    revealedCardsCatalogRef,
+    authoritativeRoundScoreRef,
+    executeOrQueueRemotePlay,
     activeSlam,
     setActiveSlam,
     seenCards,

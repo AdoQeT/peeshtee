@@ -1026,6 +1026,20 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
   }, [currentTurn, handleUserCardClick, handleUserDrawClick, isLocked, isRoundOver, pendingWildCard, players, showCallout]);
 
   const theme = KROMA_THEMES[activeColor];
+  const lowQuality = graphicsQuality === 'low';
+  const myRankBadge = useMemo(() => {
+    void isRoundOver;
+    return getRankTierInfo(getUserProfile().elo ?? 0).badge;
+  }, [isRoundOver]);
+  const setSeatRef1 = useCallback((el: HTMLDivElement | null) => {
+    seatElRefs.current[1] = el;
+  }, []);
+  const setSeatRef2 = useCallback((el: HTMLDivElement | null) => {
+    seatElRefs.current[2] = el;
+  }, []);
+  const setSeatRef3 = useCallback((el: HTMLDivElement | null) => {
+    seatElRefs.current[3] = el;
+  }, []);
   const topDiscard = discardStack[0]?.card;
   const userHand = useMemo(
     () => (players[0]?.hand || []).filter((c) => !inFlightIds.has(c.id)),
@@ -1079,7 +1093,11 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
       className="relative w-full h-[100dvh] overflow-hidden select-none transition-all duration-700"
       style={{ background: theme.bgGradient }}
     >
-      <AmbientParticles theme="neon_cyber" quality={graphicsQuality} />
+      <AmbientParticles
+        theme="uno"
+        unoColor={activeColor === 'wild' ? 'blue' : activeColor}
+        quality={graphicsQuality}
+      />
 
       {/* Top HUD */}
       <header className="absolute top-0 inset-x-0 z-30 flex items-center justify-between px-4 py-3">
@@ -1140,9 +1158,8 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
           isTurn={currentTurn === 1 && !isRoundOver}
           accentHex={theme.hex}
           bubble={bubbles[1]}
-          seatRef={(el) => {
-            seatElRefs.current[1] = el;
-          }}
+          lowQuality={lowQuality}
+          seatRef={setSeatRef1}
         />
       )}
       {players[2] && (
@@ -1152,9 +1169,8 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
           isTurn={currentTurn === 2 && !isRoundOver}
           accentHex={theme.hex}
           bubble={bubbles[2]}
-          seatRef={(el) => {
-            seatElRefs.current[2] = el;
-          }}
+          lowQuality={lowQuality}
+          seatRef={setSeatRef2}
         />
       )}
       {players[3] && (
@@ -1164,9 +1180,8 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
           isTurn={currentTurn === 3 && !isRoundOver}
           accentHex={theme.hex}
           bubble={bubbles[3]}
-          seatRef={(el) => {
-            seatElRefs.current[3] = el;
-          }}
+          lowQuality={lowQuality}
+          seatRef={setSeatRef3}
         />
       )}
 
@@ -1266,7 +1281,7 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
             />
             <span className="text-xs font-bold text-white">{players[0]?.name}</span>
             <span className="text-xs" title="DP Lig">
-              {getRankTierInfo(getUserProfile().elo ?? 0).badge}
+              {myRankBadge}
             </span>
             {isUserTurn && (
               <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-300">
@@ -1326,51 +1341,65 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
           </div>
         </div>
 
-        {/* Fanned Hand: drops down slightly when NOT your turn, stays 100% opaque */}
+        {/* Fanned Hand: drops down slightly when NOT your turn, stays 100% opaque, dynamically tightens on 9+ cards */}
         <div
           ref={userHandElRef}
-          className={`relative flex items-end justify-center max-w-full overflow-x-auto px-4 pt-6 pb-1 min-h-[148px] transition-transform duration-300 ease-out ${
+          className={`relative flex items-end max-w-full overflow-x-auto px-6 pt-8 pb-1 min-h-[154px] transition-transform duration-300 ease-out ${
             isUserTurn
               ? 'translate-y-0 scale-100'
               : 'translate-y-7 sm:translate-y-9 scale-[0.96]'
           }`}
         >
-          <div className="flex items-end -space-x-6 sm:-space-x-5">
+          <div
+            className={`flex items-end mx-auto ${
+              userHand.length >= 13
+                ? '-space-x-10 sm:-space-x-9'
+                : userHand.length >= 9
+                  ? '-space-x-8 sm:-space-x-7'
+                  : '-space-x-6 sm:-space-x-5'
+            }`}
+          >
             {userHand.map((card, idx) => {
               const playable =
                 isUserTurn &&
                 Boolean(topDiscard && canPlayUnoCard(card, topDiscard, activeColor, pendingPenalty));
               const mid = (userHand.length - 1) / 2;
-              const angle = Math.max(-14, Math.min(14, (idx - mid) * 2.4));
+              const angle = Math.max(-14, Math.min(14, (idx - mid) * (userHand.length > 10 ? 1.5 : 2.4)));
               // Playable cards step 1 notch UP when it's your turn so valid moves stand out immediately
-              const baseY = Math.abs(idx - mid) * 2 - (playable ? 18 : 0);
+              const baseY = Math.abs(idx - mid) * (userHand.length > 10 ? 1.2 : 2) - (playable ? 18 : 0);
               return (
-                <button
+                <div
                   key={card.id}
-                  ref={(el) => {
-                    if (el) handCardRefs.current.set(card.id, el);
-                    else handCardRefs.current.delete(card.id);
-                  }}
-                  type="button"
-                  disabled={!playable}
-                  onClick={() => handleUserCardClick(card)}
                   style={{
                     transform: `translateY(${baseY}px) rotate(${angle}deg)`,
                     zIndex: idx + 1
                   }}
-                  className={`relative transition-transform duration-200 focus:outline-none ${
-                    playable
-                      ? 'hover:-translate-y-4 hover:scale-105 hover:z-40 cursor-pointer'
-                      : 'cursor-default'
+                  className={`relative shrink-0 transition-transform duration-200 ${
+                    playable ? 'hover:z-40' : ''
                   }`}
                 >
-                  <UnoCardView
-                    card={card}
-                    size="md"
-                    isPlayable={playable}
-                    shortcutKey={idx < 9 ? String(idx + 1) : undefined}
-                  />
-                </button>
+                  <button
+                    ref={(el) => {
+                      if (el) handCardRefs.current.set(card.id, el);
+                      else handCardRefs.current.delete(card.id);
+                    }}
+                    type="button"
+                    disabled={!playable}
+                    onClick={() => handleUserCardClick(card)}
+                    className={`block transition-transform duration-200 focus:outline-none ${
+                      playable
+                        ? 'hover:-translate-y-4 hover:scale-105 active:scale-95 cursor-pointer'
+                        : 'cursor-default'
+                    }`}
+                  >
+                    <UnoCardView
+                      card={card}
+                      size="md"
+                      isPlayable={playable}
+                      shortcutKey={idx < 9 ? String(idx + 1) : undefined}
+                    />
+                  </button>
+                </div>
               );
             })}
           </div>

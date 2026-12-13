@@ -33,13 +33,13 @@ if (!WEBHOOK_URL) {
 }
 
 const defaultBullets = [
-  '-4P online lobby now groups players into Team A vs Team B with 2-tap seat swapping',
-  '-fixed online KROMA forgotten-call +2 penalty turn desync and queued remote actions FIFO',
-  '-added online KROMA host-disconnect overlay, mid-match bot takeover, and host AFK fallback',
-  '-fixed 4P lobby concurrent guest join seat-overwrite race and guest rematch desync'
+  '-fixed KROMA playable card hover lift/scale blocked by inline transform override',
+  '-fixed 10+ card hand left-edge clipping in KROMA with dynamic card overlap spacing',
+  '-synced KROMA ambient particles dynamically to the active table color',
+  '-memoized KromaSeat and profile rank badge to cut timer tick re-renders and localStorage reads'
 ].join('\n');
 
-const versionTitle = process.argv[2] || 'v1.51.0';
+const versionTitle = process.argv[2] || 'v1.51.1';
 const rawDescription = process.argv[3] || defaultBullets;
 
 const changelogDescription = rawDescription

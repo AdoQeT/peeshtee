@@ -204,6 +204,8 @@ export type MultiplayerEvent =
         customAvatarUrl?: string;
         hand: Card[];
         collectedCount: number;
+        collectedCards?: Card[];
+        pistiPairs?: Array<{ bottomCard: Card; topCard: Card; isDouble: boolean }>;
         pistiCount: number;
         doublePistiCount: number;
         score: number;
@@ -211,7 +213,10 @@ export type MultiplayerEvent =
         level?: number;
       }>;
       tableCards: Card[];
+      maskedRemainingDeck?: Card[];
       currentTurnSeat: number;
+      round?: number;
+      lastCollectorSeat?: number | null;
     }
   | {
       type: 'MP_CHAT_MESSAGE';
@@ -358,7 +363,7 @@ export class MultiplayerManager {
 
   // Heartbeat & reconnect monitoring
   private heartbeatTimer: number | null = null;
-  private disconnectGraceTimer: number | null = null;
+  private pendingLostPeers: Map<string, number> = new Map();
   private lastRemoteMessageTime: number = 0;
   private isPeerReconnecting: boolean = false;
 
@@ -384,7 +389,7 @@ export class MultiplayerManager {
     return code.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(-6);
   }
 
-  private async setupFirebaseRoom(code: string) {
+  private async setupFirebaseRoom(code: string, skipHistorical: boolean = false) {
     this.cleanupFirebaseRoom();
     try {
       const user = await ensureFirebaseAuth().catch(() => null);
@@ -417,9 +422,22 @@ export class MultiplayerManager {
       }
 
       this.firebaseEventsRef = ref(rtdb, `rooms/${code}/events`);
+      const historicalPublicKeys = new Set<string>();
+      if (skipHistorical) {
+        try {
+          const existingPublic = await get(this.firebaseEventsRef);
+          existingPublic.forEach(ch => {
+            if (ch.key) historicalPublicKeys.add(ch.key);
+          });
+        } catch {}
+      }
       onChildAdded(
         this.firebaseEventsRef,
         (snapshot: DataSnapshot) => {
+          if (snapshot.key && historicalPublicKeys.has(snapshot.key)) {
+            historicalPublicKeys.delete(snapshot.key);
+            return;
+          }
           const val = snapshot.val();
           if (val) {
             this.handleRawIncoming(val, 'public');
@@ -440,9 +458,22 @@ export class MultiplayerManager {
 
       // Private per-peer channel for host-authoritative deal views and hand reveals (C2)
       this.firebasePrivateEventsRef = ref(rtdb, `rooms/${code}/private/${this.instanceId}`);
+      const historicalPrivateKeys = new Set<string>();
+      if (skipHistorical) {
+        try {
+          const existingPrivate = await get(this.firebasePrivateEventsRef);
+          existingPrivate.forEach(ch => {
+            if (ch.key) historicalPrivateKeys.add(ch.key);
+          });
+        } catch {}
+      }
       onChildAdded(
         this.firebasePrivateEventsRef,
         (snapshot: DataSnapshot) => {
+          if (snapshot.key && historicalPrivateKeys.has(snapshot.key)) {
+            historicalPrivateKeys.delete(snapshot.key);
+            return;
+          }
           const val = snapshot.val();
           if (val) {
             this.handleRawIncoming(val, 'private');
@@ -467,41 +498,46 @@ export class MultiplayerManager {
           });
         }
 
-        // Notify if a peer disconnected or closed tab while in room (with 8s grace window for refresh/reconnect)
+        // Per-peer 10s disconnect grace tracking (unaffected by other connected peers' heartbeats in 4P)
+        this.pendingLostPeers.forEach((timerId, lostId) => {
+          if (currentPeerIds.has(lostId)) {
+            window.clearTimeout(timerId);
+            this.pendingLostPeers.delete(lostId);
+          }
+        });
+
+        if (this.pendingLostPeers.size === 0 && this.isPeerReconnecting) {
+          this.isPeerReconnecting = false;
+          this.dispatch({ type: 'PEER_RECONNECTED' });
+        }
+
         const lostPeers: string[] = [];
         if (previousPeerIds.size > 0) {
           previousPeerIds.forEach(id => {
-            if (!currentPeerIds.has(id)) {
+            if (!currentPeerIds.has(id) && !this.pendingLostPeers.has(id)) {
               lostPeers.push(id);
             }
           });
         }
         previousPeerIds = currentPeerIds;
 
-        if (lostPeers.length > 0) {
-          if (!this.isPeerReconnecting) {
-            this.isPeerReconnecting = true;
-            this.dispatch({ type: 'PEER_RECONNECTING', secondsLeft: 8 });
-            if (this.disconnectGraceTimer) window.clearTimeout(this.disconnectGraceTimer);
-            const droppedId = lostPeers[0];
-            this.disconnectGraceTimer = window.setTimeout(() => {
-              this.disconnectGraceTimer = null;
-              if (this.isPeerReconnecting) {
-                this.isPeerReconnecting = false;
-                this.dispatch({ type: 'PEER_DISCONNECTED', peerId: droppedId });
-              }
-            }, 8000);
-          }
-        } else if (currentPeerIds.size > 0) {
+        if (currentPeerIds.size > 0) {
           this.lastRemoteMessageTime = Date.now();
-          if (this.disconnectGraceTimer) {
-            window.clearTimeout(this.disconnectGraceTimer);
-            this.disconnectGraceTimer = null;
-          }
-          if (this.isPeerReconnecting) {
-            this.isPeerReconnecting = false;
-            this.dispatch({ type: 'PEER_RECONNECTED' });
-          }
+        }
+
+        if (lostPeers.length > 0) {
+          this.isPeerReconnecting = true;
+          this.dispatch({ type: 'PEER_RECONNECTING', secondsLeft: 10 });
+          lostPeers.forEach(droppedId => {
+            const tid = window.setTimeout(() => {
+              this.pendingLostPeers.delete(droppedId);
+              if (this.pendingLostPeers.size === 0) {
+                this.isPeerReconnecting = false;
+              }
+              this.dispatch({ type: 'PEER_DISCONNECTED', peerId: droppedId });
+            }, 10000);
+            this.pendingLostPeers.set(droppedId, tid);
+          });
         }
       });
     } catch (err) {
@@ -681,7 +717,7 @@ export class MultiplayerManager {
     }
 
     this.setupLocalBuses(this.roomCode);
-    await this.setupFirebaseRoom(this.roomCode);
+    await this.setupFirebaseRoom(this.roomCode, true);
     this.startHeartbeat();
 
     return new Promise<{ success: boolean; error?: string }>(resolve => {
@@ -758,7 +794,7 @@ export class MultiplayerManager {
     }
 
     this.setupLocalBuses(this.roomCode);
-    await this.setupFirebaseRoom(this.roomCode);
+    await this.setupFirebaseRoom(this.roomCode, true);
     this.isConnected = true;
     this.isMatchStarted = true;
     this.startHeartbeat();
@@ -785,7 +821,7 @@ export class MultiplayerManager {
     }
 
     this.setupLocalBuses(this.roomCode);
-    await this.setupFirebaseRoom(this.roomCode);
+    await this.setupFirebaseRoom(this.roomCode, true);
     this.isConnected = true;
     this.isMatchStarted = true;
     this.startHeartbeat();
@@ -819,7 +855,7 @@ export class MultiplayerManager {
           } else if (elapsed > 25000) {
             this.isConnected = false;
             this.isPeerReconnecting = false;
-            this.dispatch({ type: 'PEER_DISCONNECTED', peerId: this.instanceId });
+            this.dispatch({ type: 'PEER_DISCONNECTED', peerId: undefined });
           }
         }
       }
@@ -1058,10 +1094,8 @@ export class MultiplayerManager {
       window.clearInterval(this.heartbeatTimer);
       this.heartbeatTimer = null;
     }
-    if (this.disconnectGraceTimer) {
-      window.clearTimeout(this.disconnectGraceTimer);
-      this.disconnectGraceTimer = null;
-    }
+    this.pendingLostPeers.forEach(tid => window.clearTimeout(tid));
+    this.pendingLostPeers.clear();
 
     // Clean up room in Firebase if host is leaving
     if (this.isHost && this.roomCode) {

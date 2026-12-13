@@ -315,7 +315,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
             </button>
           </div>
           <span className="text-[11px] font-mono text-slate-600 tabular-nums">
-            v{typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : ''}
+            v{typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.50.0'}
           </span>
         </footer>
       </div>

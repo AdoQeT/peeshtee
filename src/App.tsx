@@ -260,15 +260,25 @@ export default function App() {
     dealTimersRef,
     deck,
     setDeck,
+    deckRef,
     tableCards,
     setTableCards,
     tableCardsRef,
     players,
     setPlayers,
     currentTurn,
+    setCurrentTurn,
     currentTurnRef,
     round,
+    setRound,
+    roundRef,
     dealerIndex,
+    lastCollectorIndex,
+    setLastCollectorIndex,
+    lastCollectorIndexRef,
+    revealedCardsCatalogRef,
+    authoritativeRoundScoreRef,
+    executeOrQueueRemotePlay,
     activeSlam,
     setActiveSlam,
     seenCards,
@@ -413,6 +423,15 @@ export default function App() {
                 const hs = JSON.parse(hostRaw);
                 multiplayerManager.reconnectAsHost(parsed.roomCode).then(res => {
                   if (res.success && Array.isArray(hs.players) && hs.players.length >= 2) {
+                    if (hs.rules) {
+                      setSettings(prev => ({
+                        ...prev,
+                        targetScore: hs.rules.targetScore ?? prev.targetScore,
+                        fiveRuleEnabled: hs.rules.fiveRuleEnabled ?? prev.fiveRuleEnabled,
+                        playerCount: hs.rules.playerCount ?? prev.playerCount,
+                        aiDifficulty: hs.rules.aiDifficulty ?? prev.aiDifficulty
+                      }));
+                    }
                     setMyMultiplayerSeat(0);
                     myMultiplayerSeatRef.current = 0;
                     setIsMultiplayerGame(true);
@@ -427,6 +446,18 @@ export default function App() {
                     tableCardsRef.current = hs.tableCards || [];
                     setTableCards(hs.tableCards || []);
                     if (Array.isArray(hs.deck)) setDeck(hs.deck);
+                    if (typeof hs.currentTurn === 'number') {
+                      currentTurnRef.current = hs.currentTurn;
+                      setCurrentTurn(hs.currentTurn);
+                    }
+                    if (typeof hs.round === 'number') {
+                      roundRef.current = hs.round;
+                      setRound(hs.round);
+                    }
+                    if (hs.lastCollectorIndex !== undefined) {
+                      lastCollectorIndexRef.current = hs.lastCollectorIndex;
+                      setLastCollectorIndex(hs.lastCollectorIndex);
+                    }
                     setScreen('game');
                   } else {
                     setActiveMatchRecovery(parsed.roomCode);
@@ -477,6 +508,15 @@ export default function App() {
             tableCards,
             deck,
             slots: activeMultiplayerSlots,
+            currentTurn,
+            round,
+            lastCollectorIndex,
+            rules: {
+              targetScore: settings.targetScore,
+              fiveRuleEnabled: settings.fiveRuleEnabled,
+              playerCount: settings.playerCount,
+              aiDifficulty: settings.aiDifficulty
+            },
             timestamp: Date.now()
           })
         );
@@ -486,7 +526,22 @@ export default function App() {
         sessionStorage.removeItem('deckly_host_state');
       } catch {}
     }
-  }, [screen, isMultiplayerGame, isMultiplayerHost, players, tableCards, deck, activeMultiplayerSlots]);
+  }, [
+    screen,
+    isMultiplayerGame,
+    isMultiplayerHost,
+    players,
+    tableCards,
+    deck,
+    activeMultiplayerSlots,
+    currentTurn,
+    round,
+    lastCollectorIndex,
+    settings.targetScore,
+    settings.fiveRuleEnabled,
+    settings.playerCount,
+    settings.aiDifficulty
+  ]);
 
   // Initialize Global Friend & Presence Network
   useEffect(() => {
@@ -581,8 +636,17 @@ export default function App() {
     tableCardsRef,
     setTableCards,
     setDeck,
+    deckRef,
     currentTurnRef,
+    setCurrentTurn,
     settingsRef,
+    setSettings,
+    setRound,
+    roundRef,
+    setLastCollectorIndex,
+    lastCollectorIndexRef,
+    revealedCardsCatalogRef,
+    authoritativeRoundScoreRef,
     matchIntroRef,
     setScreen,
     setRoundScores,
@@ -604,8 +668,8 @@ export default function App() {
     setPeerReconnectingSeconds,
     isMultiplayerGameRef,
     isGameOverRef,
-    onPlayRemoteCard: (targetLocalIdx, card) => {
-      handlePlayCardWithAnimation(targetLocalIdx, card, undefined, 0, true);
+    onPlayRemoteCard: (targetLocalIdx, cardId, revealedCard) => {
+      executeOrQueueRemotePlay(targetLocalIdx, cardId, revealedCard);
     },
     onCutDeckAndProceed: handleCutDeckAndProceed,
     onTriggerEmote: triggerEmote,
@@ -619,6 +683,7 @@ export default function App() {
     setIsSurrenderModalOpen(false);
     if (isMultiplayerGameRef.current) {
       const uScore = playersRef.current[0]?.score || 0;
+      const oScore = Math.max(playersRef.current[1]?.score || 0, 50);
       const oppName = playersRef.current[1]?.name || 'Online Rakip';
       recordMatchStats(
         false,
@@ -626,7 +691,8 @@ export default function App() {
         playersRef.current[0]?.pistiCount || 0,
         playersRef.current[0]?.doublePistiCount || 0,
         false,
-        oppName
+        oppName,
+        oScore
       );
       setUserProfile(getUserProfile());
       friendNetwork.announcePresence();
@@ -634,7 +700,8 @@ export default function App() {
         multiplayerManager.send({
           type: 'MP_MATCH_ABORTED',
           reason: 'surrender',
-          senderName: userProfile.name
+          senderName: userProfile.name,
+          senderPeerId: multiplayerManager.instanceId
         });
         multiplayerManager.leaveRoom();
       } catch (e) {

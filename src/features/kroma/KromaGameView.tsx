@@ -216,6 +216,13 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
   const [bubbles, setBubbles] = useState<Record<number, string>>({});
   const [turnSecondsLeft, setTurnSecondsLeft] = useState<number>(15);
   const [kromaCalled, setKromaCalled] = useState<boolean>(false);
+  const [hostAbortReason, setHostAbortReason] = useState<string | null>(null);
+  const pendingRemoteActionsRef = useRef<
+    Array<
+      | { kind: 'play'; relSeat: number; cardId: string; card?: UnoCard; chosenColor?: UnoColor }
+      | { kind: 'draw'; relSeat: number; count: number; advanceTurn: boolean }
+    >
+  >([]);
 
   // Live refs
   const playersRef = useRef(players);
@@ -320,6 +327,8 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
       setPendingPenalty(0);
       setDirection(1);
       setKromaCalled(false);
+      setHostAbortReason(null);
+      pendingRemoteActionsRef.current = [];
       setFlights([]);
       setInFlightIds(new Set());
       setIsLocked(true);
@@ -505,6 +514,7 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
           seatIndex: (mySeatIndex + seatIdx) % 4,
           count: drawn.length,
           penalty: pendingPenaltyRef.current > 0,
+          advanceTurn: advanceTurnAfter,
           senderPeerId: multiplayerManager.instanceId
         });
       }
@@ -837,7 +847,7 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
     return () => window.clearTimeout(tid);
   }, [currentTurn, discardStack, executeDraw, executePlay, isHost, isLocked, isMultiplayer, isRoundOver, players, schedule]);
 
-  // Online 15-second turn timer + AFK auto-draw
+  // Online 15-second turn timer + AFK auto-draw (including Host fallback for backgrounded remote Guests)
   useEffect(() => {
     if (!isMultiplayer || isRoundOver) return;
     setTurnSecondsLeft(15);
@@ -847,6 +857,21 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
           if (currentTurnRef.current === 0 && !isLockedRef.current && !isSpectator) {
             const count = pendingPenaltyRef.current > 0 ? pendingPenaltyRef.current : 1;
             executeDraw(0, count, true, true);
+          } else if (isHost && currentTurnRef.current !== 0 && !isLockedRef.current) {
+            const stalledSeat = currentTurnRef.current;
+            const stalledPlayer = playersRef.current[stalledSeat];
+            if (stalledPlayer && !stalledPlayer.isAI) {
+              schedule(() => {
+                if (
+                  !isRoundOverRef.current &&
+                  !isLockedRef.current &&
+                  currentTurnRef.current === stalledSeat
+                ) {
+                  const count = pendingPenaltyRef.current > 0 ? pendingPenaltyRef.current : 1;
+                  executeDraw(stalledSeat, count, true, true);
+                }
+              }, 2200);
+            }
           }
           return 15;
         }
@@ -854,7 +879,23 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
       });
     }, 1000);
     return () => window.clearInterval(iv);
-  }, [currentTurn, executeDraw, isMultiplayer, isRoundOver, isSpectator]);
+  }, [currentTurn, executeDraw, isHost, isMultiplayer, isRoundOver, isSpectator, schedule]);
+
+  // Flush queued remote KROMA actions FIFO as soon as local flights/deals unlock
+  useEffect(() => {
+    if (!isMultiplayer || isLocked || isRoundOver) return;
+    if (pendingRemoteActionsRef.current.length === 0) return;
+    const next = pendingRemoteActionsRef.current.shift();
+    if (!next) return;
+    if (next.kind === 'play') {
+      const card = next.card || playersRef.current[next.relSeat]?.hand.find((c) => c.id === next.cardId);
+      if (card) {
+        executePlay(next.relSeat, card, next.chosenColor, undefined, false);
+      }
+    } else {
+      executeDraw(next.relSeat, next.count, next.advanceTurn, false);
+    }
+  }, [isMultiplayer, isLocked, isRoundOver, players, executePlay, executeDraw]);
 
   // Multiplayer incoming events
   useEffect(() => {
@@ -863,6 +904,16 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
       if (ev.type === 'MP_UNO_PLAY_CARD') {
         if (ev.senderPeerId === multiplayerManager.instanceId) return;
         const relSeat = (ev.seatIndex - mySeatIndex + 4) % 4;
+        if (isLockedRef.current) {
+          pendingRemoteActionsRef.current.push({
+            kind: 'play',
+            relSeat,
+            cardId: ev.cardId,
+            card: ev.card,
+            chosenColor: ev.chosenColor as UnoColor | undefined
+          });
+          return;
+        }
         const card = ev.card || playersRef.current[relSeat]?.hand.find((c) => c.id === ev.cardId);
         if (card) {
           executePlay(relSeat, card, ev.chosenColor as UnoColor | undefined, undefined, false);
@@ -870,7 +921,18 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
       } else if (ev.type === 'MP_UNO_DRAW_CARD') {
         if (ev.senderPeerId === multiplayerManager.instanceId) return;
         const relSeat = (ev.seatIndex - mySeatIndex + 4) % 4;
-        executeDraw(relSeat, Math.max(1, ev.count || 1), true, false);
+        const count = Math.max(1, ev.count || 1);
+        const shouldAdvance = ev.advanceTurn !== false;
+        if (isLockedRef.current) {
+          pendingRemoteActionsRef.current.push({
+            kind: 'draw',
+            relSeat,
+            count,
+            advanceTurn: shouldAdvance
+          });
+          return;
+        }
+        executeDraw(relSeat, count, shouldAdvance, false);
       } else if (ev.type === 'MP_UNO_CALL_UNO') {
         if (ev.senderPeerId === multiplayerManager.instanceId) return;
         const relSeat = (ev.seatIndex - mySeatIndex + 4) % 4;
@@ -888,9 +950,47 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
         setPlayers((prev) =>
           prev.map((p, i) => (i === relSeat ? { ...p, isAI: true, name: ev.botName } : p))
         );
+      } else if (ev.type === 'PEER_DISCONNECTED') {
+        if (isRoundOverRef.current) return;
+        const hostSlot = mpSlots?.find((s) => s.isHost || s.seatIndex === 0);
+        if (!isHost && (!ev.peerId || (hostSlot && ev.peerId === hostSlot.peerId))) {
+          setHostAbortReason(
+            lang === 'tr'
+              ? 'Oda kurucusu bağlantıyı kesti.'
+              : 'The room host disconnected.'
+          );
+        }
+      } else if (ev.type === 'MP_MATCH_ABORTED') {
+        if (isRoundOverRef.current) return;
+        if (ev.gameType && ev.gameType !== 'uno') return;
+        const hostSlot = mpSlots?.find((s) => s.isHost || s.seatIndex === 0);
+        const leaverSlot = ev.senderPeerId ? mpSlots?.find((s) => s.peerId === ev.senderPeerId) : undefined;
+        if (leaverSlot && !leaverSlot.isHost && isHost) {
+          const relSeat = (leaverSlot.seatIndex - mySeatIndex + 4) % 4;
+          const botName = `${leaverSlot.name} (Bot)`;
+          setPlayers((prev) =>
+            prev.map((p, i) => (i === relSeat ? { ...p, isAI: true, name: botName } : p))
+          );
+          multiplayerManager.send({
+            type: 'MP_BOT_TAKEOVER',
+            seatIndex: leaverSlot.seatIndex,
+            botName,
+            botAvatar: '🤖',
+            botAvatarId: leaverSlot.avatarId || 'lion',
+            senderPeerId: multiplayerManager.instanceId
+          });
+          return;
+        }
+        if (!isHost && (!leaverSlot || (hostSlot && leaverSlot.peerId === hostSlot.peerId))) {
+          setHostAbortReason(
+            lang === 'tr'
+              ? `${ev.senderName || 'Oda kurucusu'} oyundan ayrıldı.`
+              : `${ev.senderName || 'Room host'} left the match.`
+          );
+        }
       }
     });
-  }, [executeDraw, executePlay, isMultiplayer, mySeatIndex, showBubble, startNewRound]);
+  }, [executeDraw, executePlay, isHost, isMultiplayer, lang, mpSlots, mySeatIndex, showBubble, showCallout, startNewRound]);
 
   // Keyboard shortcuts
   useEffect(() => {
@@ -944,6 +1044,11 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
         senderPeerId: multiplayerManager.instanceId
       });
       startNewRound(freshDeck);
+    } else if (isMultiplayer && !isHost) {
+      showCallout(
+        lang === 'tr' ? 'KURUCU BEKLENİYOR...' : 'WAITING FOR HOST...',
+        '#fbbf24'
+      );
     } else {
       startNewRound();
     }
@@ -954,6 +1059,15 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
     clearAllTimers();
     if (isMultiplayer) {
       try {
+        if (!isSpectator && !isRoundOverRef.current) {
+          multiplayerManager.send({
+            type: 'MP_MATCH_ABORTED',
+            gameType: 'uno',
+            reason: 'surrender',
+            senderName: getUserProfile().name,
+            senderPeerId: multiplayerManager.instanceId
+          });
+        }
         multiplayerManager.leaveRoom(false);
       } catch {}
     }
@@ -1289,6 +1403,25 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
         onPlayAgain={handlePlayAgain}
         onExitToMenu={handleExit}
       />
+
+      {/* Host Disconnect / Match Aborted Overlay */}
+      {hostAbortReason && !isRoundOver && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+          <div className="w-full max-w-sm rounded-2xl bg-[#0c0f14] border border-white/15 p-6 text-center space-y-4 shadow-2xl">
+            <h3 className="text-lg font-bold text-white">
+              {lang === 'tr' ? 'Maç Sonlandı' : 'Match Ended'}
+            </h3>
+            <p className="text-sm text-white/70">{hostAbortReason}</p>
+            <button
+              type="button"
+              onClick={handleExit}
+              className="w-full rounded-xl bg-emerald-500 hover:bg-emerald-400 text-neutral-950 font-bold text-sm py-3 transition-colors cursor-pointer"
+            >
+              {lang === 'tr' ? 'Ana Menüye Dön' : 'Back to Menu'}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

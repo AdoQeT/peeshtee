@@ -26,6 +26,7 @@ interface LobbyViewProps {
   onAddBot: (seatIndex: number) => void;
   onRemoveBot: (seatIndex: number) => void;
   onRequestSeat: (seatIndex: number) => void;
+  onSwapSeats?: (fromSeatIndex: number, toSeatIndex: number) => void;
   onOpenFriendsModal?: () => void;
   onLaunch: () => void;
   onLeave: () => void;
@@ -49,6 +50,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   onAddBot,
   onRemoveBot,
   onRequestSeat,
+  onSwapSeats,
   onOpenFriendsModal,
   onLaunch,
   onLeave,
@@ -56,6 +58,61 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   const [copiedCode, setCopiedCode] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [showRules, setShowRules] = useState(false);
+  const [swapSourceSeat, setSwapSourceSeat] = useState<number | null>(null);
+
+  const handleSwapClick = (seatIndex: number) => {
+    if (!isHost) {
+      // Guest clicking swap on an AI bot seat swaps directly with that bot
+      onRequestSeat(seatIndex);
+      return;
+    }
+    if (swapSourceSeat === null) {
+      setSwapSourceSeat(seatIndex);
+    } else if (swapSourceSeat === seatIndex) {
+      setSwapSourceSeat(null);
+    } else {
+      onSwapSeats?.(swapSourceSeat, seatIndex);
+      setSwapSourceSeat(null);
+    }
+  };
+
+  const renderSeat = (slot: LobbyPlayerSlot) => (
+    <SeatCard
+      key={slot.seatIndex}
+      slot={slot}
+      isMe={slot.peerId === multiplayerManager.instanceId}
+      canManageBots={isHost}
+      canSwitchHere={true}
+      canSwap={
+        playerCount === 4 &&
+        (isHost || Boolean(slot.isAI))
+      }
+      isSwapSelected={swapSourceSeat === slot.seatIndex}
+      onAddBot={onAddBot}
+      onRemoveBot={onRemoveBot}
+      onRequestSeat={(targetSeat) => {
+        if (isHost && swapSourceSeat !== null) {
+          onSwapSeats?.(swapSourceSeat, targetSeat);
+          setSwapSourceSeat(null);
+        } else {
+          onRequestSeat(targetSeat);
+        }
+      }}
+      onSwapClick={handleSwapClick}
+      labels={{
+        host: t.mpHostRole,
+        you: t.mpYou,
+        bot: 'BOT',
+        empty: slot.seatIndex === 2 ? t.mpWaitPartner : t.mpWaitOpponent,
+        addBot: t.mmAddBot,
+        moveHere: t.mpSitHere,
+      }}
+    />
+  );
+
+  const is4PTeams = playerCount === 4 && gameType === 'pisti';
+  const teamASlots = slots.filter((s) => s.seatIndex === 0 || s.seatIndex === 2);
+  const teamBSlots = slots.filter((s) => s.seatIndex === 1 || s.seatIndex === 3);
 
   const filledCount = slots.filter((s) => Boolean(s.peerId) || Boolean(s.isAI)).length;
   const isReady = filledCount === playerCount;
@@ -126,28 +183,54 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
       )}
 
       {/* Seats */}
-      <div className="space-y-2.5">
-        {slots.map((slot) => (
-          <SeatCard
-            key={slot.seatIndex}
-            slot={slot}
-            isMe={slot.peerId === multiplayerManager.instanceId}
-            canManageBots={isHost}
-            canSwitchHere={!isHost}
-            onAddBot={onAddBot}
-            onRemoveBot={onRemoveBot}
-            onRequestSeat={onRequestSeat}
-            labels={{
-              host: t.mpHostRole,
-              you: t.mpYou,
-              bot: 'BOT',
-              empty: slot.seatIndex === 2 ? t.mpWaitPartner : t.mpWaitOpponent,
-              addBot: t.mmAddBot,
-              moveHere: t.mpSitHere,
-            }}
-          />
-        ))}
-      </div>
+      {swapSourceSeat !== null && (
+        <div className="rounded-xl border border-amber-400/35 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-200 flex items-center justify-between">
+          <span>Yer değiştirmek için başka bir koltuk seçin</span>
+          <button
+            type="button"
+            onClick={() => setSwapSourceSeat(null)}
+            className="text-amber-300 underline font-semibold ml-2"
+          >
+            İptal
+          </button>
+        </div>
+      )}
+
+      {is4PTeams ? (
+        <div className="space-y-3">
+          {/* Takım A (Seats 0 & 2) */}
+          <div className="rounded-2xl border border-emerald-500/25 bg-emerald-500/[0.03] p-3 space-y-2">
+            <div className="flex items-center justify-between px-1">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
+                Takım A
+              </span>
+              <span className="text-[10px] text-white/40">1 & 3. Koltuk</span>
+            </div>
+            {teamASlots.map(renderSeat)}
+          </div>
+
+          <div className="flex items-center gap-3 px-2">
+            <div className="h-px flex-1 bg-white/10" />
+            <span className="text-[11px] font-black tracking-widest text-white/35">VS</span>
+            <div className="h-px flex-1 bg-white/10" />
+          </div>
+
+          {/* Takım B (Seats 1 & 3) */}
+          <div className="rounded-2xl border border-amber-500/25 bg-amber-500/[0.03] p-3 space-y-2">
+            <div className="flex items-center justify-between px-1">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-amber-400">
+                Takım B
+              </span>
+              <span className="text-[10px] text-white/40">2 & 4. Koltuk</span>
+            </div>
+            {teamBSlots.map(renderSeat)}
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-2.5">
+          {slots.map(renderSeat)}
+        </div>
+      )}
 
       {/* Spectators */}
       {spectators.length > 0 && (

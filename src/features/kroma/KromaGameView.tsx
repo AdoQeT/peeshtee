@@ -101,6 +101,26 @@ function buildFourPlayers(
   ];
 }
 
+/** Deterministic shuffle seeded from card IDs so Host and all Guests produce the exact same recycled draw pile */
+function deterministicShuffleUno(cards: UnoCard[]): UnoCard[] {
+  const arr = [...cards];
+  let seed = arr.reduce((acc, c) => {
+    for (let i = 0; i < c.id.length; i++) {
+      acc = (acc * 31 + c.id.charCodeAt(i)) | 0;
+    }
+    return acc;
+  }, 1337);
+  const nextRand = () => {
+    seed = (seed * 1664525 + 1013904223) | 0;
+    return ((seed >>> 0) % 10000) / 10000;
+  };
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(nextRand() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
 function getRectCenter(el: HTMLElement | null, fallbackX: number, fallbackY: number) {
   if (!el) return { x: fallbackX, y: fallbackY };
   const r = el.getBoundingClientRect();
@@ -453,12 +473,14 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
     };
   }, [startNewRound, seedCards]);
 
-  // Refill draw pile from discard stack if low
+  // Refill draw pile from discard stack if low (deterministic in multiplayer so all clients stay 100% synced)
   const ensureDrawCards = useCallback((needed: number): UnoCard[] => {
     let pile = [...drawPileRef.current];
     if (pile.length < needed && discardRef.current.length > 1) {
       const top = discardRef.current[0];
-      const recycled = shuffleUnoDeck(discardRef.current.slice(1).map((d) => d.card));
+      const recycled = isMultiplayer
+        ? deterministicShuffleUno(discardRef.current.slice(1).map((d) => d.card))
+        : shuffleUnoDeck(discardRef.current.slice(1).map((d) => d.card));
       pile = [...pile, ...recycled];
       setDiscardStack([top]);
     }
@@ -467,7 +489,7 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
     drawPileRef.current = rest;
     setDrawPile(rest);
     return taken;
-  }, []);
+  }, [isMultiplayer]);
 
   // Zero-teleport draw animation (1 card or +2/+4 penalty wave) — always lands dead-center on target seat/hand!
   const executeDraw = useCallback(
@@ -849,6 +871,12 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
         if (ev.senderPeerId === multiplayerManager.instanceId) return;
         const relSeat = (ev.seatIndex - mySeatIndex + 4) % 4;
         executeDraw(relSeat, Math.max(1, ev.count || 1), true, false);
+      } else if (ev.type === 'MP_UNO_CALL_UNO') {
+        if (ev.senderPeerId === multiplayerManager.instanceId) return;
+        const relSeat = (ev.seatIndex - mySeatIndex + 4) % 4;
+        sound.playUnoShout();
+        showBubble(relSeat, 'KROMA!');
+        showCallout('KROMA!', '#fbbf24');
       } else if (ev.type === 'MP_UNO_NEXT_ROUND') {
         startNewRound(ev.seedUnoDeck);
       } else if (ev.type === 'MP_EMOTE') {
@@ -877,6 +905,13 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
           sound.playUnoShout();
           setKromaCalled(true);
           showCallout('KROMA!', '#fbbf24');
+          if (isMultiplayer) {
+            multiplayerManager.send({
+              type: 'MP_UNO_CALL_UNO',
+              seatIndex: mySeatIndex,
+              senderPeerId: multiplayerManager.instanceId
+            });
+          }
         }
         return;
       }
@@ -1134,6 +1169,13 @@ export const KromaGameView: React.FC<UnoGameViewProps> = ({
                 sound.playUnoShout();
                 setKromaCalled(true);
                 showCallout('KROMA!', '#fbbf24');
+                if (isMultiplayer) {
+                  multiplayerManager.send({
+                    type: 'MP_UNO_CALL_UNO',
+                    seatIndex: mySeatIndex,
+                    senderPeerId: multiplayerManager.instanceId
+                  });
+                }
               }}
               className={`px-3.5 py-1.5 rounded-2xl text-xs font-black tracking-wider transition-all cursor-pointer ${
                 kromaCalled

@@ -33,13 +33,13 @@ if (!WEBHOOK_URL) {
 }
 
 const defaultBullets = [
-  '-restored Founder admin verification in live Firebase database',
-  '-extended online reconnect grace period to 25s to prevent false 2P/4P disconnects',
-  '-added host-authoritative round score sync to eliminate online Pisti 1-2 pt score drift',
-  '-disabled the singleplayer card counter HUD'
+  '-deterministic discard reshuffling in online KROMA to eliminate deck desync',
+  '-synced KROMA! last-card shouts across all online players',
+  '-1-click auto-join when accepting friend room invites or links',
+  '-clean host-disconnect notice for guests so matches never freeze'
 ].join('\n');
 
-const versionTitle = process.argv[2] || 'v1.49.4';
+const versionTitle = process.argv[2] || 'v1.49.5';
 const rawDescription = process.argv[3] || defaultBullets;
 
 const changelogDescription = rawDescription

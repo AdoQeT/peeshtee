@@ -203,15 +203,48 @@ export const OnlineModal: React.FC<MultiplayerModalProps> = ({
     }
   }, [isOpen]);
 
-  // Sync initialJoinCode
+  // Sync initialJoinCode & auto-join immediately when opened via friend invite or deep link
+  const autoJoinedCodeRef = useRef<string>('');
   useEffect(() => {
+    if (!isOpen) {
+      autoJoinedCodeRef.current = '';
+      return;
+    }
     if (initialJoinCode) {
       const clean = initialJoinCode.trim().replace(/\D/g, '').slice(0, 6);
       setJoinCode(clean);
+      if (clean.length === 6 && viewRef.current === 'home' && autoJoinedCodeRef.current !== clean) {
+        autoJoinedCodeRef.current = clean;
+        setErrorMsg(null);
+        setIsConnecting(true);
+        setLobbyRole('guest');
+        multiplayerManager
+          .joinRoom(
+            clean,
+            localPlayer.name,
+            localPlayer.avatar,
+            localPlayer.avatarId,
+            localPlayer.customAvatarUrl,
+            localPlayer.customTitle,
+            localPlayer.level,
+            initialSpectateMode
+          )
+          .then((res) => {
+            setIsConnecting(false);
+            if (!res.success) {
+              setLobbyRole('none');
+              setErrorMsg(res.error === 'ROOM_FULL' ? t.mmRoomFull : res.error || 'Bağlanılamadı.');
+              return;
+            }
+            setRoomCode(clean);
+            setView('lobby');
+            friendNetwork.setStatus('lobby', clean, gameTypeRef.current);
+          });
+      }
     } else {
       setJoinCode('');
     }
-  }, [initialJoinCode]);
+  }, [isOpen, initialJoinCode, initialSpectateMode, localPlayer, t.mmRoomFull]);
 
   const handleLaunchMatch = useCallback(
     (overrideSlots?: LobbyPlayerSlot[]) => {

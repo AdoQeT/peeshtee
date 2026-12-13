@@ -704,6 +704,13 @@ export function useMultiplayerEvents({
       } else if (msg.type === 'PEER_DISCONNECTED') {
         setPeerReconnectingSeconds(null);
         if (!isMultiplayerGameRef.current) return;
+        if (!multiplayerManager.isHost && !isGameOverRef?.current) {
+          setMatchAbortedInfo({
+            senderName: 'Oda Kurucusu',
+            reason: 'disconnect'
+          });
+          return;
+        }
 
         const slots = activeMultiplayerSlotsRef.current || [];
         const disconnectedPeerId = msg.peerId;

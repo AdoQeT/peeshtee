@@ -189,6 +189,7 @@ export function useLobbySync({
             customTitle: ev.guestCustomTitle,
             level: ev.guestLevel,
           };
+          slotsRef.current = current;
           setSlots(current);
           broadcastLobby(current);
           return;
@@ -215,6 +216,7 @@ export function useLobbySync({
                   avatarId: ev.guestAvatarId || 'wolf',
                 },
               ];
+          spectatorsRef.current = nextSpecs;
           setSpectators(nextSpecs);
           broadcastLobby(current, nextSpecs);
           return;
@@ -233,6 +235,7 @@ export function useLobbySync({
           isAI: false,
         };
         sound.playClick();
+        slotsRef.current = current;
         setSlots(current);
         broadcastLobby(current);
         return;
@@ -243,23 +246,32 @@ export function useLobbySync({
         const fromIdx = current.findIndex((s) => s.peerId === ev.senderPeerId);
         const toIdx = current.findIndex((s) => s.seatIndex === ev.targetSeatIndex);
         if (fromIdx === -1 || toIdx === -1 || fromIdx === toIdx) return;
-        if (current[toIdx].peerId || current[toIdx].isAI) return;
+        const targetSlot = current[toIdx];
+        // Guests may move into an empty seat OR swap places with an AI bot seat
+        if (targetSlot.peerId && !targetSlot.isAI) return;
 
         const moving = current[fromIdx];
         const t = translations[langRef.current];
         current[toIdx] = {
           ...moving,
-          seatIndex: current[toIdx].seatIndex,
+          seatIndex: targetSlot.seatIndex,
         };
-        current[fromIdx] = {
-          seatIndex: moving.seatIndex,
-          peerId: '',
-          name: moving.seatIndex === 2 ? t.mpWaitPartner : t.mpWaitOpponent,
-          avatar: '⏳',
-          avatarId: 'lion',
-          isHost: false,
-          isAI: false,
-        };
+        current[fromIdx] = targetSlot.isAI
+          ? {
+              ...targetSlot,
+              seatIndex: moving.seatIndex,
+            }
+          : {
+              seatIndex: moving.seatIndex,
+              peerId: '',
+              name: moving.seatIndex === 2 ? t.mpWaitPartner : t.mpWaitOpponent,
+              avatar: '⏳',
+              avatarId: 'lion',
+              isHost: false,
+              isAI: false,
+            };
+        sound.playClick();
+        slotsRef.current = current;
         setSlots(current);
         broadcastLobby(current);
         return;
@@ -281,6 +293,8 @@ export function useLobbySync({
             : s
         );
         const nextSpecs = spectatorsRef.current.filter((sp) => sp.peerId !== ev.guestPeerId);
+        slotsRef.current = nextSlots;
+        spectatorsRef.current = nextSpecs;
         setSlots(nextSlots);
         setSpectators(nextSpecs);
         broadcastLobby(nextSlots, nextSpecs);
@@ -304,11 +318,16 @@ export function useLobbySync({
               : s
           );
           const nextSpecs = spectatorsRef.current.filter((sp) => sp.peerId !== ev.peerId);
+          slotsRef.current = nextSlots;
+          spectatorsRef.current = nextSpecs;
           setSlots(nextSlots);
           setSpectators(nextSpecs);
           broadcastLobby(nextSlots, nextSpecs);
         } else if (lobbyRoleRef.current === 'guest') {
-          onHostLeft();
+          const hostSlot = slotsRef.current.find((s) => s.isHost || s.seatIndex === 0);
+          if (!ev.peerId || (hostSlot && ev.peerId === hostSlot.peerId)) {
+            onHostLeft();
+          }
         }
         return;
       }
@@ -416,14 +435,43 @@ export function useLobbySync({
     return current;
   }, [broadcastLobby]);
 
-  const requestSeatChange = useCallback((targetSeatIndex: number) => {
-    if (lobbyRoleRef.current !== 'guest') return;
-    multiplayerManager.send({
-      type: 'REQUEST_SEAT_CHANGE',
-      targetSeatIndex,
-      senderPeerId: multiplayerManager.instanceId,
-    });
-  }, []);
+  const swapSeats = useCallback(
+    (fromSeatIndex: number, toSeatIndex: number) => {
+      if (lobbyRoleRef.current !== 'host' || fromSeatIndex === toSeatIndex) return;
+      const current = [...slotsRef.current];
+      const fromIdx = current.findIndex((s) => s.seatIndex === fromSeatIndex);
+      const toIdx = current.findIndex((s) => s.seatIndex === toSeatIndex);
+      if (fromIdx === -1 || toIdx === -1) return;
+      const a = current[fromIdx];
+      const b = current[toIdx];
+      current[fromIdx] = { ...b, seatIndex: a.seatIndex };
+      current[toIdx] = { ...a, seatIndex: b.seatIndex };
+      sound.playClick();
+      slotsRef.current = current;
+      setSlots(current);
+      broadcastLobby(current);
+    },
+    [broadcastLobby]
+  );
+
+  const requestSeatChange = useCallback(
+    (targetSeatIndex: number) => {
+      if (lobbyRoleRef.current === 'host') {
+        const mySlot = slotsRef.current.find((s) => s.peerId === multiplayerManager.instanceId);
+        if (mySlot && mySlot.seatIndex !== targetSeatIndex) {
+          swapSeats(mySlot.seatIndex, targetSeatIndex);
+        }
+        return;
+      }
+      if (lobbyRoleRef.current !== 'guest') return;
+      multiplayerManager.send({
+        type: 'REQUEST_SEAT_CHANGE',
+        targetSeatIndex,
+        senderPeerId: multiplayerManager.instanceId,
+      });
+    },
+    [swapSeats]
+  );
 
   return {
     slots,
@@ -437,5 +485,6 @@ export function useLobbySync({
     removeBotFromSeat,
     fillEmptySeatsWithBots,
     requestSeatChange,
+    swapSeats,
   };
 }

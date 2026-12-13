@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bot, Crown, Plus, X } from 'lucide-react';
+import { ArrowLeftRight, Bot, Crown, Plus, X } from 'lucide-react';
 import { LobbyPlayerSlot } from '../../features/multiplayer/peerManager';
 import { AvatarBadge } from '../AvatarBadge';
 
@@ -8,9 +8,12 @@ interface SeatCardProps {
   isMe: boolean;
   canManageBots: boolean;
   canSwitchHere: boolean;
+  canSwap?: boolean;
+  isSwapSelected?: boolean;
   onAddBot: (seatIndex: number) => void;
   onRemoveBot: (seatIndex: number) => void;
   onRequestSeat: (seatIndex: number) => void;
+  onSwapClick?: (seatIndex: number) => void;
   labels: {
     host: string;
     you: string;
@@ -26,9 +29,12 @@ export const SeatCard: React.FC<SeatCardProps> = ({
   isMe,
   canManageBots,
   canSwitchHere,
+  canSwap = false,
+  isSwapSelected = false,
   onAddBot,
   onRemoveBot,
   onRequestSeat,
+  onSwapClick,
   labels,
 }) => {
   const isOccupied = Boolean(slot.peerId) || Boolean(slot.isAI);
@@ -43,26 +49,27 @@ export const SeatCard: React.FC<SeatCardProps> = ({
           <span className="text-sm text-white/45 truncate">{labels.empty}</span>
         </div>
 
-        {canManageBots && (
-          <button
-            type="button"
-            onClick={() => onAddBot(slot.seatIndex)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 px-3 py-2 text-xs font-medium text-white/80 transition-colors min-h-[40px]"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>{labels.addBot}</span>
-          </button>
-        )}
-
-        {!canManageBots && canSwitchHere && (
-          <button
-            type="button"
-            onClick={() => onRequestSeat(slot.seatIndex)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 px-3 py-2 text-xs font-medium text-emerald-300 transition-colors min-h-[40px]"
-          >
-            <span>{labels.moveHere}</span>
-          </button>
-        )}
+        <div className="flex items-center gap-1.5 shrink-0">
+          {canSwitchHere && (
+            <button
+              type="button"
+              onClick={() => onRequestSeat(slot.seatIndex)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 px-3 py-2 text-xs font-medium text-emerald-300 transition-colors min-h-[40px]"
+            >
+              <span>{labels.moveHere}</span>
+            </button>
+          )}
+          {canManageBots && (
+            <button
+              type="button"
+              onClick={() => onAddBot(slot.seatIndex)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 px-3 py-2 text-xs font-medium text-white/80 transition-colors min-h-[40px]"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>{labels.addBot}</span>
+            </button>
+          )}
+        </div>
       </div>
     );
   }
@@ -70,7 +77,9 @@ export const SeatCard: React.FC<SeatCardProps> = ({
   return (
     <div
       className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3.5 min-h-[68px] transition-colors ${
-        isMe
+        isSwapSelected
+          ? 'border-amber-400/70 bg-amber-500/[0.12]'
+          : isMe
           ? 'border-emerald-500/40 bg-emerald-500/[0.07]'
           : 'border-white/10 bg-white/[0.04]'
       }`}
@@ -116,16 +125,33 @@ export const SeatCard: React.FC<SeatCardProps> = ({
         </div>
       </div>
 
-      {canManageBots && slot.isAI && (
-        <button
-          type="button"
-          onClick={() => onRemoveBot(slot.seatIndex)}
-          aria-label="Remove bot"
-          className="w-9 h-9 rounded-xl bg-white/[0.06] hover:bg-red-500/20 text-white/60 hover:text-red-300 flex items-center justify-center transition-colors shrink-0"
-        >
-          <X className="w-4 h-4" />
-        </button>
-      )}
+      <div className="flex items-center gap-1.5 shrink-0">
+        {canSwap && onSwapClick && (
+          <button
+            type="button"
+            onClick={() => onSwapClick(slot.seatIndex)}
+            title="Yer Değiştir"
+            aria-label="Swap seat"
+            className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors shrink-0 ${
+              isSwapSelected
+                ? 'bg-amber-400 text-neutral-950'
+                : 'bg-white/[0.06] hover:bg-white/[0.14] text-white/70 hover:text-white'
+            }`}
+          >
+            <ArrowLeftRight className="w-4 h-4" />
+          </button>
+        )}
+        {canManageBots && slot.isAI && (
+          <button
+            type="button"
+            onClick={() => onRemoveBot(slot.seatIndex)}
+            aria-label="Remove bot"
+            className="w-9 h-9 rounded-xl bg-white/[0.06] hover:bg-red-500/20 text-white/60 hover:text-red-300 flex items-center justify-center transition-colors shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
+      </div>
     </div>
   );
 };

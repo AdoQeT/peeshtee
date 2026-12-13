@@ -144,6 +144,7 @@ export type MultiplayerEvent =
       seatIndex: number;
       count: number;
       penalty?: boolean;
+      advanceTurn?: boolean;
       senderPeerId?: string;
     }
   | {

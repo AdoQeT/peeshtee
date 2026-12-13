@@ -165,6 +165,7 @@ export const OnlineModal: React.FC<MultiplayerModalProps> = ({
     removeBotFromSeat,
     fillEmptySeatsWithBots,
     requestSeatChange,
+    swapSeats,
   } = useLobbySync({
     isOpen,
     lobbyRole,
@@ -512,6 +513,7 @@ export const OnlineModal: React.FC<MultiplayerModalProps> = ({
               onAddBot={addBotToSeat}
               onRemoveBot={removeBotFromSeat}
               onRequestSeat={requestSeatChange}
+              onSwapSeats={swapSeats}
               onOpenFriendsModal={onOpenFriendsModal}
               onLaunch={() => handleLaunchMatch()}
               onLeave={handleLeaveLobby}

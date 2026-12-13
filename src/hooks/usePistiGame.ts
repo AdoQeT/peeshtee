@@ -1710,6 +1710,17 @@ export function usePistiGame({
         oppPistiPoints: oPistiPts
       } = scoreRound(finalPlayersState, settingsRef.current.targetScore);
 
+      // Host broadcasts authoritative round scores so all guests stay 100% synced (no 1-2 pt drift)
+      if (isMultiplayerGameRef.current && isMultiplayerHostRef.current && multiplayerManager.isConnected) {
+        multiplayerManager.send({
+          type: 'MP_ROUND_SCORE_SYNC',
+          team0Score: newUserScore,
+          team1Score: newOppScore,
+          round: round,
+          senderPeerId: multiplayerManager.instanceId
+        });
+      }
+
       let matchWinner: Player | null = null;
       if (gameOver) {
         matchWinner = newUserScore > newOppScore ? userSideAggregate : oppSideAggregate;

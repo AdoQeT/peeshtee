@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Card, Player, TableTheme } from '../types/game';
-import { Volume2, VolumeX, Home, Settings, Flame, Shield, Layers, Eye } from 'lucide-react';
+import { Volume2, VolumeX, Home, Settings, Flame, Shield, Layers } from 'lucide-react';
 import { AvatarBadge } from './AvatarBadge';
 import { getUserProfile, getAvatarPreset } from '../features/profile/profileManager';
 import { getLanguage, onLanguageChange, translations, Language } from '../utils/i18n';
@@ -254,23 +254,6 @@ export const ScoreBoard: React.FC<ScoreBoardProps> = React.memo(
           )}
 
           <div ref={trackerRef} className="relative flex items-center gap-1.5">
-            {!isMultiplayer && (
-              <button
-                type="button"
-                onClick={() => setShowCardTracker(prev => !prev)}
-                title={trk.title}
-                aria-label={trk.title}
-                aria-expanded={showCardTracker}
-                className={`p-1.5 px-2 rounded-xl transition-all border cursor-pointer shadow-sm active:scale-95 flex items-center gap-1 ${
-                  showCardTracker
-                    ? 'bg-amber-500/20 border-amber-400 text-amber-200'
-                    : 'bg-slate-950/80 hover:bg-slate-800 text-slate-300 hover:text-white border-white/10'
-                }`}
-              >
-                <Eye className="w-3.5 h-3.5 text-amber-400" />
-                <span className="hidden sm:inline text-[10px] font-bold">{trk.btn}</span>
-              </button>
-            )}
             <button
               type="button"
               onClick={onToggleSound}
@@ -303,8 +286,8 @@ export const ScoreBoard: React.FC<ScoreBoardProps> = React.memo(
               <Home className="w-3.5 h-3.5" />
             </button>
 
-            {/* Singleplayer Tactical Card Counter Popover */}
-            {!isMultiplayer && showCardTracker && (
+            {/* Singleplayer Tactical Card Counter disabled */}
+            {showCardTracker && !isMultiplayer && seenCards.length < 0 && (
               <div className="absolute top-10 left-1/2 -translate-x-1/2 z-50 w-72 sm:w-84 p-3 rounded-2xl bg-slate-950/95 border border-amber-400/50 shadow-[0_18px_45px_rgba(0,0,0,0.92)] backdrop-blur-xl text-left">
                 <div className="flex items-center justify-between pb-1.5 mb-2 border-b border-white/10">
                   <span className="text-[10px] font-black text-amber-300 tracking-wider">

@@ -173,6 +173,13 @@ export type MultiplayerEvent =
       startingTurnSeat: number;
     }
   | {
+      type: 'MP_ROUND_SCORE_SYNC';
+      team0Score: number;
+      team1Score: number;
+      round: number;
+      senderPeerId?: string;
+    }
+  | {
       type: 'MP_ROUND_READY';
       seatIndex: number;
       senderPeerId?: string;
@@ -804,12 +811,12 @@ export class MultiplayerManager {
 
         if (this.isConnected) {
           const elapsed = Date.now() - this.lastRemoteMessageTime;
-          // 10-second reconnect grace period (2s..12s)
-          if (elapsed > 2000 && elapsed <= 12000) {
+          // Forgiving 25-second reconnect grace period (6s..25s) to prevent false drops on tab backgrounding / 4P rooms
+          if (elapsed > 6000 && elapsed <= 25000) {
             this.isPeerReconnecting = true;
-            const secondsLeft = Math.max(1, Math.ceil((12000 - elapsed) / 1000));
+            const secondsLeft = Math.max(1, Math.ceil((25000 - elapsed) / 1000));
             this.dispatch({ type: 'PEER_RECONNECTING', secondsLeft });
-          } else if (elapsed > 12000) {
+          } else if (elapsed > 25000) {
             this.isConnected = false;
             this.isPeerReconnecting = false;
             this.dispatch({ type: 'PEER_DISCONNECTED', peerId: this.instanceId });
